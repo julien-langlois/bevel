@@ -40,7 +40,7 @@ the controls derive one from egui's visuals (`Kit::from_visuals`).
 | `Spinner` | Work in progress, repainting at 12 frames a second rather than the display's rate |
 | `ProgressBar`, `StackedBar` | A share of a whole; several shares side by side |
 | `Stat`, `MetricRow` | A figure tile (with a trend, a highlight, a bar per period, a colored caption); a "name … value" row (with a trend, an indent, a mark, dimmed, clickable) |
-| `Callout`, `EmptyState` | A message in the page in the tone of its `Status` (or any tone), with the app's own sign and body (`show_with`), dismissible; what an empty page shows, with its own icon |
+| `Callout`, `EmptyState` | A message in the page in the tone of its `Status` (or any tone), with the app's own sign, a body under the text (`show_with`) or an action at its right (`show_trailing`), dismissible; what an empty page shows, with its own icon |
 | `Card`, `SectionHeader`, `Divider`, `KeyValues` | The structure of a page |
 | `Keycap`, `Shortcut` | Keys and key combinations in hints and help sheets |
 | `Field` | A text field with an icon, a hint, a clear button and an "in use" accent; hidden (`password`), in error, monospace |

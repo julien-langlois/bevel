@@ -1,6 +1,9 @@
 //! Messages in the page: a callout (banner) and an empty state.
 
-use egui::{Color32, CornerRadius, CursorIcon, Frame, Margin, Painter, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2};
+use egui::{
+    Align, Color32, CornerRadius, CursorIcon, Frame, Layout, Margin, Painter, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
+    vec2,
+};
 
 use super::paint::hairline_width;
 use super::{Button, Kit, Status, Tone, Variant, focus_ring, glyph};
@@ -80,6 +83,18 @@ impl<'a> Callout<'a> {
     /// Draws the callout with `body` under its text: more lines, a link, the actions that
     /// resolve it. An empty text leaves the room to `body` (after the title, if any).
     pub fn show_with(self, ui: &mut Ui, body: impl FnOnce(&mut Ui)) -> CalloutResponse {
+        self.draw(ui, body, None::<fn(&mut Ui)>)
+    }
+
+    /// Draws the callout with `trailing` at its right, before the dismiss button: the action
+    /// that resolves it ("Retry", "Open the last run"), on the callout's line rather than
+    /// under it. The text takes the room left. `trailing` lays its widgets out right to left:
+    /// the first one added is the rightmost.
+    pub fn show_trailing(self, ui: &mut Ui, trailing: impl FnOnce(&mut Ui)) -> CalloutResponse {
+        self.draw(ui, |_| {}, Some(trailing))
+    }
+
+    fn draw(self, ui: &mut Ui, body: impl FnOnce(&mut Ui), trailing: Option<impl FnOnce(&mut Ui)>) -> CalloutResponse {
         let kit = Kit::for_ui(ui);
         let tone = self.tone.unwrap_or_else(|| kit.tone(self.status));
         let mut dismissed = false;
@@ -98,29 +113,34 @@ impl<'a> Callout<'a> {
                         Some(paint) => paint(ui.painter(), icon, tone.fg),
                         None => glyph::status(ui.painter(), icon, self.status, tone.fg),
                     }
-                    let close = if self.dismissible.is_some() { 26.0 } else { 0.0 };
-                    let text_width = (ui.available_width() - close).max(40.0);
-                    ui.vertical(|ui| {
-                        ui.set_width(text_width);
-                        ui.spacing_mut().item_spacing.y = 3.0;
-                        if let Some(title) = self.title {
-                            ui.label(RichText::new(title).font(kit.strong_font(0.0)).color(kit.text));
+                    // Right to left: the dismiss button, the trailing content, then the
+                    // text in the room left (laid out left to right again).
+                    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                        if let Some(name) = self.dismissible {
+                            let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+                            response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+                            if response.hovered() {
+                                ui.painter().rect_filled(rect, CornerRadius::same(kit.radii.small), tone.fg.gamma_multiply(0.15));
+                            }
+                            glyph::close(ui.painter(), Rect::from_center_size(rect.center(), Vec2::splat(12.0)), kit.text_secondary);
+                            focus_ring(ui, &kit, &response, kit.radii.small);
+                            dismissed = response.on_hover_cursor(CursorIcon::PointingHand).clicked();
                         }
-                        if !self.text.is_empty() {
-                            ui.label(RichText::new(self.text).color(kit.text));
+                        if let Some(trailing) = trailing {
+                            trailing(ui);
                         }
-                        body(ui);
+                        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                            ui.set_width(ui.available_width().max(40.0));
+                            ui.spacing_mut().item_spacing.y = 3.0;
+                            if let Some(title) = self.title {
+                                ui.label(RichText::new(title).font(kit.strong_font(0.0)).color(kit.text));
+                            }
+                            if !self.text.is_empty() {
+                                ui.label(RichText::new(self.text).color(kit.text));
+                            }
+                            body(ui);
+                        });
                     });
-                    if let Some(name) = self.dismissible {
-                        let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-                        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
-                        if response.hovered() {
-                            ui.painter().rect_filled(rect, CornerRadius::same(kit.radii.small), tone.fg.gamma_multiply(0.15));
-                        }
-                        glyph::close(ui.painter(), Rect::from_center_size(rect.center(), Vec2::splat(12.0)), kit.text_secondary);
-                        focus_ring(ui, &kit, &response, kit.radii.small);
-                        dismissed = response.on_hover_cursor(CursorIcon::PointingHand).clicked();
-                    }
                 });
             })
             .response;

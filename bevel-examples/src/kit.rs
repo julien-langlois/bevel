@@ -182,7 +182,9 @@ impl KitSheet {
         }
         Callout::new("Every pipeline on main passed today.").status(Status::Success).show(ui);
         Callout::new("The review of !482 has waited 5 days; the median is 1.2 days.").title("Review waiting").status(Status::Warning).show(ui);
-        Callout::new("The GitLab token expires in 3 days: create a new one before Friday.").status(Status::Danger).show(ui);
+        Callout::new("The GitLab token expires in 3 days: create a new one before Friday.").status(Status::Danger).show_trailing(ui, |ui| {
+            ui.add(Button::new("Create a token").size(ButtonSize::Small));
+        });
         Callout::new("Ticket tracker not configured: the ticket columns stay empty.").status(Status::Neutral).show(ui);
         Callout::new("").title("Deployment freeze from Friday 18:00").icon(glyph::clock).show_with(ui, |ui| {
             ui.label("Merges to production wait until Monday 08:00.");

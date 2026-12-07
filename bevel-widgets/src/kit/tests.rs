@@ -633,3 +633,25 @@ fn stat_bars_mark_the_current_period_in_the_accent() {
     assert_eq!(fills.iter().filter(|c| **c == kit.accent).count(), 1, "{fills:?}");
     assert_eq!(fills.iter().filter(|c| **c == kit.accent.gamma_multiply(0.35)).count(), 2, "{fills:?}");
 }
+
+#[test]
+fn a_callout_puts_its_trailing_action_at_its_right_and_keeps_the_dismiss_last() {
+    let mut h = harness(0usize, |ui, clicks| {
+        let shown = Callout::new("GitLab API returned 502 Bad Gateway")
+            .title("1 MR could not be refreshed")
+            .status(Status::Danger)
+            .dismissible()
+            .show_trailing(ui, |ui| {
+                *clicks += usize::from(ui.add(Button::new("Retry")).clicked());
+            });
+        assert!(!shown.dismissed);
+    });
+    let text = h.get_by_label("GitLab API returned 502 Bad Gateway").rect();
+    let retry = h.get_by_label("Retry").rect();
+    let dismiss = h.get_by_label("Dismiss").rect();
+    assert!(retry.left() > text.right(), "{text:?} {retry:?}");
+    assert!(dismiss.left() > retry.right(), "{retry:?} {dismiss:?}");
+    h.get_by_label("Retry").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+}
