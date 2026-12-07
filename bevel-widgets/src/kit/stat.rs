@@ -52,13 +52,14 @@ pub struct Stat<'a> {
     caption_color: Option<Color32>,
     value_color: Option<Color32>,
     trend: Option<(Trend, &'a str)>,
+    trend_tone: Option<Tone>,
     highlight: Option<Tone>,
     bars: Option<&'a [Option<f64>]>,
 }
 
 impl<'a> Stat<'a> {
     pub fn new(label: &'a str, value: &'a str) -> Self {
-        Self { label, value, caption: None, caption_color: None, value_color: None, trend: None, highlight: None, bars: None }
+        Self { label, value, caption: None, caption_color: None, value_color: None, trend: None, trend_tone: None, highlight: None, bars: None }
     }
 
     pub fn caption(mut self, caption: &'a str) -> Self {
@@ -90,6 +91,13 @@ impl<'a> Stat<'a> {
         self
     }
 
+    /// The trend's tone instead of success or danger: a change to watch rather than an alarm
+    /// (the warning tone), or an app hue.
+    pub fn trend_tone(mut self, tone: impl Into<Tone>) -> Self {
+        self.trend_tone = Some(tone.into());
+        self
+    }
+
     /// Tints the tile and outlines it in `tone`: the one figure that needs attention.
     pub fn highlight(mut self, tone: impl Into<Tone>) -> Self {
         self.highlight = Some(tone.into());
@@ -115,7 +123,7 @@ impl<'a> Stat<'a> {
                             .color(self.value_color.unwrap_or(kit.text)),
                     );
                     if let Some((trend, text)) = self.trend {
-                        let tone = trend.tone(&kit);
+                        let tone = self.trend_tone.unwrap_or_else(|| trend.tone(&kit));
                         let galley = ui.painter().layout_no_wrap(text.to_owned(), kit.medium_font(-1.5), tone.fg);
                         let icon = if trend.up().is_some() { 12.0 } else { 0.0 };
                         let (rect, _) = ui.allocate_exact_size(vec2(icon + galley.size().x + 12.0, galley.size().y + 4.0), Sense::hover());
