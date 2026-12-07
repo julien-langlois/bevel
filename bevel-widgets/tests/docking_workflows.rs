@@ -1,7 +1,11 @@
 //! Content-bearing offscreen acceptance of the shared docking surface. No OS windows are opened.
 //! Set BEVEL_UI_DOCK_VISUAL_DIR to retain every stage of the pointer-driven workflow.
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
+};
 
 use bevel_widgets::{
     docking::{Action, DockArea, DockStyle, Floating, Layout, Node, Permissions},
@@ -26,9 +30,17 @@ fn label(panel: &u32) -> String {
     .into()
 }
 
+/// The one offscreen renderer of this file. Software Vulkan (Mesa's lavapipe, on CI
+/// runners) can crash when parallel test threads create or drop devices at once: a harness
+/// holds this single device for its whole life, so the tests draw one at a time.
+fn gpu() -> MutexGuard<'static, WgpuTestRenderer> {
+    static GPU: OnceLock<Mutex<WgpuTestRenderer>> = OnceLock::new();
+    GPU.get_or_init(|| Mutex::new(WgpuTestRenderer::new())).lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 struct Harness {
     ctx: Context,
-    renderer: WgpuTestRenderer,
+    renderer: MutexGuard<'static, WgpuTestRenderer>,
     layout: Layout<u32>,
     output: FullOutput,
     width: f32,
@@ -62,7 +74,7 @@ impl Harness {
         };
         let mut harness = Self {
             ctx,
-            renderer: WgpuTestRenderer::new(),
+            renderer: gpu(),
             layout,
             output: FullOutput::default(),
             width,
