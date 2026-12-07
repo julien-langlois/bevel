@@ -4,8 +4,9 @@
 
 use bevel_theme::{Mode, Theme};
 use bevel_widgets::kit::{
-    Avatar, Badge, Button, ButtonSize, Callout, Card, Counter, Divider, EmptyState, Field, FilterChip, KeyValues, Kit, LegendItem, MetricRow,
-    ProgressBar, SectionHeader, Segmented, Shortcut, Spinner, StackedBar, Stat, Status, StatusDot, Switch, Trend, Variant, glyph,
+    Avatar, Badge, Button, ButtonSize, Callout, Card, ChoiceChip, Counter, Divider, EmptyState, Field, FilterChip, KeyValues, Kit, LegendChip,
+    LegendItem, MetricRow, ProgressBar, SectionHeader, Segmented, Shortcut, Spinner, StackedBar, Stat, Status, StatusDot, Switch, Trend, Variant,
+    glyph,
 };
 use egui::{Margin, RichText, Ui, vec2};
 
@@ -67,6 +68,8 @@ pub struct KitSheet {
     filter: String,
     empty: String,
     banner: bool,
+    persona: usize,
+    token: String,
 }
 
 impl KitSheet {
@@ -85,6 +88,8 @@ impl KitSheet {
             filter: "rebase".to_owned(),
             empty: String::new(),
             banner: true,
+            persona: 0,
+            token: "glpat-example".to_owned(),
         }
     }
 
@@ -151,6 +156,23 @@ impl KitSheet {
             ui.add(FilterChip::new(&mut self.conflicts, "Has conflicts").tone(kit.tones.danger));
             ui.add(FilterChip::new(&mut self.mine, "Mine"));
         });
+        ui.horizontal(|ui| {
+            for (i, name) in ["Reviewer", "Developer", "Release manager"].into_iter().enumerate() {
+                if ui.add(ChoiceChip::new(self.persona == i, name)).clicked() {
+                    self.persona = i;
+                }
+            }
+            ui.add_space(16.0);
+            ui.add(ChoiceChip::new(true, "Today").solid());
+            ui.add(ChoiceChip::new(false, "Cockpit").solid());
+        });
+        ui.horizontal(|ui| {
+            ui.add(LegendChip::new("Mergeable", "3", kit.tones.success));
+            ui.add(LegendChip::new("Conflict", "1", kit.tones.danger).selected(true));
+            ui.add(LegendChip::new("Draft", "2", kit.tones.neutral).dimmed(true));
+            ui.add_space(16.0);
+            ui.add(LegendChip::new("On me", "4", kit.tones.warning).outlined().count_in_tone());
+        });
     }
 
     fn messages(&mut self, ui: &mut Ui) {
@@ -162,14 +184,22 @@ impl KitSheet {
         Callout::new("The review of !482 has waited 5 days; the median is 1.2 days.").title("Review waiting").status(Status::Warning).show(ui);
         Callout::new("The GitLab token expires in 3 days: create a new one before Friday.").status(Status::Danger).show(ui);
         Callout::new("Ticket tracker not configured: the ticket columns stay empty.").status(Status::Neutral).show(ui);
+        Callout::new("").title("Deployment freeze from Friday 18:00").icon(glyph::clock).show_with(ui, |ui| {
+            ui.label("Merges to production wait until Monday 08:00.");
+            ui.add(Button::new("See the environments").size(ButtonSize::Small));
+        });
         ui.add_space(6.0);
-        EmptyState::new("Nothing waits on you").text("No review asked, no thread to answer.").status(Status::Success).show(ui);
+        ui.columns(2, |cols| {
+            EmptyState::new("Nothing waits on you").text("No review asked, no thread to answer.").status(Status::Success).show(&mut cols[0]);
+            EmptyState::new("No merge request").text("Track one by its number or a link.").icon(glyph::search).show(&mut cols[1]);
+        });
     }
 
     fn fields(&mut self, ui: &mut Ui) {
         Field::new(&mut self.query).hint("Search merge requests").search_icon().width(320.0).id_salt("query").show(ui);
         Field::new(&mut self.filter).hint("Filter").search_icon().width(320.0).active(true).id_salt("filter").show(ui);
         Field::new(&mut self.empty).hint("Branch name").width(320.0).id_salt("plain").show(ui);
+        Field::new(&mut self.token).hint("Access token").password(true).mono().error(true).width(320.0).id_salt("token").show(ui);
     }
 
     fn dashboard(&mut self, ui: &mut Ui, kit: &Kit) {
@@ -194,10 +224,11 @@ impl KitSheet {
         ui.columns(2, |cols| {
             Card::new().title("Attention").show(&mut cols[0], |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                ui.add(MetricRow::new("Blocked", "4").color(kit.tones.danger.fg));
-                ui.add(MetricRow::new("Conflicts", "1").color(kit.tones.danger.fg));
-                ui.add(MetricRow::new("Needs review", "5").color(kit.tones.warning.fg));
-                ui.add(MetricRow::new("No reviewer", "3").color(kit.tones.warning.fg));
+                ui.add(MetricRow::new("Blocked", "4").color(kit.tones.danger.fg).trend(Trend::UpBad, "2").clickable(true));
+                ui.add(MetricRow::new("Conflicts", "1").color(kit.tones.danger.fg).clickable(true));
+                ui.add(MetricRow::new("Needs review", "5").color(kit.tones.warning.fg).clickable(true));
+                ui.add(MetricRow::new("No reviewer", "3").color(kit.tones.warning.fg).indent(12.0).clickable(true));
+                ui.add(MetricRow::new("Flagged", "0").dimmed(true));
             });
             Card::new().title("Releases").show(&mut cols[1], |ui| {
                 ui.horizontal(|ui| {
@@ -250,6 +281,11 @@ fn badges(ui: &mut Ui, kit: &Kit) {
         ui.add(Badge::new("needs-qa", t.warning).mono().outlined());
     });
     ui.horizontal(|ui| {
+        ui.add(Badge::new("Running", t.info).dot().pill());
+        ui.add(Badge::new("on main", t.success).icon(glyph::check));
+        ui.add(Badge::new("not on production", t.neutral).dot());
+    });
+    ui.horizontal(|ui| {
         ui.add(Counter::new(4));
         ui.add(Counter::new(12).tone(t.danger));
         ui.add(Counter::new(120).tone(t.info));
@@ -287,7 +323,11 @@ fn figures(ui: &mut Ui, kit: &Kit) {
     let t = &kit.tones;
     ui.columns(3, |cols| {
         Stat::new("Blocked", "4").value_color(t.danger.fg).caption("of 16 open MRs").show(&mut cols[0]);
-        Stat::new("Lead time", "2.7 d").trend(Trend::DownGood, "−0.4 d").caption("median, last 4 weeks").show(&mut cols[1]);
+        Stat::new("Lead time", "2.7 d")
+            .trend(Trend::DownGood, "−0.4 d")
+            .bars(&[Some(3.4), Some(3.1), None, Some(3.0), Some(2.7)])
+            .caption("median, a bar per week")
+            .show(&mut cols[1]);
         Stat::new("Approved, not merged", "5.2 d").highlight(t.warning).caption("the bottleneck").show(&mut cols[2]);
     });
     Card::new().show(ui, |ui| {
@@ -296,6 +336,7 @@ fn figures(ui: &mut Ui, kit: &Kit) {
         ui.add(MetricRow::new("Oldest open", "18 d").color(t.danger.fg));
         ui.add(MetricRow::new("With ticket", "14").color(t.info.fg));
         ui.add(MetricRow::new("No milestone", "2"));
+        ui.add(MetricRow::new("Merged since recording began", "214").icon(glyph::clock).indent(12.0));
     });
 }
 
