@@ -9,6 +9,7 @@
 - [Theme](theme.md)
 - [Window chrome](window.md)
 - [Controls: buttons, tabs, splits](controls.md)
+- [The kit: everyday controls](kit.md)
 - [Panels, panes and docking](docking.md)
 - [Right-to-left interfaces](direction.md)
 - [Fonts for every script](fonts.md)
