@@ -123,6 +123,17 @@ pub struct Theme {
     pub text_size: f32,
 }
 
+/// The medium and semibold families, once [`fonts::install`] has added them to `ctx`.
+#[cfg(feature = "widgets")]
+fn installed_families(ctx: &egui::Context) -> Option<(FontFamily, FontFamily)> {
+    #[cfg(feature = "fonts")]
+    if ctx.data(|d| d.get_temp::<bool>(fonts::installed_key())).unwrap_or(false) {
+        return Some((fonts::medium(1.0).family, fonts::semibold(1.0).family));
+    }
+    let _ = ctx;
+    None
+}
+
 const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
@@ -226,6 +237,8 @@ impl Theme {
     /// Writes the theme into `ctx`'s style and keeps a copy for [`Theme::get`].
     pub fn apply(&self, ctx: &egui::Context) {
         ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("bevel-theme"), *self));
+        #[cfg(feature = "widgets")]
+        self.kit(ctx).install(ctx);
         let theme = *self;
         ctx.all_styles_mut(move |style| theme.apply_to_style(style));
     }
@@ -344,6 +357,45 @@ mod tests {
             }
             assert!(contrast(Color32::WHITE, p.accent_fill) >= 4.5, "{:?} button text", theme.mode);
         }
+    }
+
+    #[cfg(feature = "widgets")]
+    #[test]
+    fn apply_installs_a_kit_whose_filled_buttons_read_at_aa() {
+        for theme in [Theme::dark(), Theme::light()] {
+            let ctx = egui::Context::default();
+            theme.apply(&ctx);
+            let kit = bevel_widgets::kit::Kit::get(&ctx);
+            assert_eq!(kit.accent, theme.palette.accent);
+            assert_eq!(kit.tones.danger.fg, theme.tones.red.fg);
+            assert!(contrast(kit.on_accent, kit.danger_fill) >= 4.5, "{:?} danger button text", theme.mode);
+            assert!(contrast(kit.on_accent, kit.accent_fill) >= 4.5, "{:?} primary button text", theme.mode);
+        }
+    }
+
+    #[cfg(all(feature = "widgets", feature = "fonts"))]
+    #[test]
+    fn installing_the_fonts_keeps_what_the_app_changed_in_the_kit() {
+        let ctx = egui::Context::default();
+        Theme::dark().apply(&ctx);
+        let mut kit = bevel_widgets::kit::Kit::get(&ctx);
+        kit.accent = Color32::from_rgb(1, 2, 3);
+        kit.control_height = 32.0;
+        kit.install(&ctx);
+        fonts::install(&ctx);
+        let kit = bevel_widgets::kit::Kit::get(&ctx);
+        assert_eq!((kit.accent, kit.control_height), (Color32::from_rgb(1, 2, 3), 32.0));
+        assert_eq!(kit.strong, fonts::semibold(1.0).family);
+    }
+
+    #[cfg(all(feature = "widgets", feature = "fonts"))]
+    #[test]
+    fn the_kit_names_the_heavier_families_once_the_fonts_are_in() {
+        let ctx = egui::Context::default();
+        Theme::dark().apply(&ctx);
+        assert_eq!(bevel_widgets::kit::Kit::get(&ctx).strong, FontFamily::Proportional, "no family the context lacks");
+        fonts::install(&ctx);
+        assert_eq!(bevel_widgets::kit::Kit::get(&ctx).strong, fonts::semibold(1.0).family);
     }
 
     #[test]

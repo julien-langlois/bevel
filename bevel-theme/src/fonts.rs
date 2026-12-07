@@ -38,6 +38,25 @@ pub fn install(ctx: &egui::Context) {
     fonts.families.insert(FontFamily::Name(SEMIBOLD.into()), with_fallbacks("Inter-SemiBold"));
     fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "JetBrainsMono-Regular".to_owned());
     ctx.set_fonts(fonts);
+    ctx.data_mut(|d| d.insert_temp(installed_key(), true));
+    // A kit installed before the fonts can name the heavier families now. Only its text
+    // families change, and only where it still uses the proportional fallback: colors, radii,
+    // sizes and families the app chose stay as they are.
+    #[cfg(feature = "widgets")]
+    if let Some(mut kit) = bevel_widgets::kit::Kit::installed(ctx) {
+        if kit.medium == FontFamily::Proportional {
+            kit.medium = medium(1.0).family;
+        }
+        if kit.strong == FontFamily::Proportional {
+            kit.strong = semibold(1.0).family;
+        }
+        kit.install(ctx);
+    }
+}
+
+/// Where [`install`] notes that the families are in the context.
+pub(crate) fn installed_key() -> egui::Id {
+    egui::Id::NULL.with("bevel-theme-fonts")
 }
 
 /// Inter Medium at `size`: emphasis in body text, active items.
