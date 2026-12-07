@@ -15,6 +15,7 @@ pub mod docking;
 mod focus;
 pub mod fonts;
 pub mod icons;
+pub mod kit;
 pub mod layout;
 pub mod localized;
 pub mod panes;
