@@ -1,6 +1,9 @@
 use super::*;
 use egui::{Context, FullOutput, Key, Pos2, RawInput, Rect, Shape, Ui, vec2};
-use egui_kittest::{Harness, kittest::Queryable as _};
+use egui_kittest::{
+    Harness,
+    kittest::{NodeT as _, Queryable as _},
+};
 use paint::Crisp as _;
 
 /// A harness showing `ui` on a stock-egui context, animations off.
@@ -492,4 +495,140 @@ fn huge_finite_shares_still_split_the_bar() {
     };
     let fills = colors(&[(3e38, Color32::RED), (3e38, Color32::BLUE)]);
     assert!(fills.contains(&Color32::RED) && fills.contains(&Color32::BLUE), "{fills:?}");
+}
+
+#[test]
+fn an_icon_only_button_takes_the_name_it_is_given() {
+    let mut h = harness(0usize, |ui, clicks| {
+        *clicks += usize::from(ui.add(Button::new("").icon(glyph::search).name("Search")).clicked());
+        ui.add(Button::new("Copy").name("Copy the checklist"));
+    });
+    h.get_by_label("Search").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+    assert!(h.query_by_label("Copy the checklist").is_some());
+    assert!(h.query_by_label("Copy").is_none());
+}
+
+#[test]
+fn a_choice_chip_reads_as_a_radio_button_and_reports_clicks() {
+    let mut h = harness(0usize, |ui, picked| {
+        for (i, name) in ["Reviewer", "Release manager"].into_iter().enumerate() {
+            if ui.add(ChoiceChip::new(*picked == i, name)).clicked() {
+                *picked = i;
+            }
+        }
+        ui.add(ChoiceChip::new(true, "Today").solid());
+    });
+    h.get_by_label("Release manager").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+    assert_eq!(h.get_by_label("Release manager").accesskit_node().role(), egui::accesskit::Role::RadioButton);
+    assert_eq!(h.get_by_label("Release manager").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
+    assert_eq!(h.get_by_label("Reviewer").accesskit_node().toggled(), Some(egui::accesskit::Toggled::False));
+}
+
+#[test]
+fn a_legend_chip_is_named_with_its_count_and_reports_clicks() {
+    let mut h = harness(0usize, |ui, clicks| {
+        let tone = Kit::get(ui.ctx()).tones.danger;
+        *clicks += usize::from(ui.add(LegendChip::new("Conflict", "1", tone).selected(true)).clicked());
+        ui.add(LegendChip::new("Draft", "0", tone).dimmed(true).outlined().count_in_tone());
+    });
+    h.get_by_label("Conflict 1").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+    assert_eq!(h.get_by_label("Conflict 1").accesskit_node().toggled(), Some(egui::accesskit::Toggled::True));
+    assert!(h.query_by_label("Draft 0").is_some());
+}
+
+#[test]
+fn a_metric_row_reports_clicks_only_when_clickable() {
+    let mut h = harness(0usize, |ui, clicks| {
+        *clicks += usize::from(ui.add(MetricRow::new("Blocked", "4").clickable(true).trend(Trend::UpBad, "2")).clicked());
+        ui.add(MetricRow::new("Conflicts", "0").dimmed(true).indent(12.0).icon(glyph::check));
+    });
+    h.get_by_label("Blocked: 4 (2)").click();
+    h.run();
+    assert_eq!(*h.state(), 1);
+    assert_eq!(h.get_by_label("Blocked: 4 (2)").accesskit_node().role(), egui::accesskit::Role::Button);
+    assert_eq!(h.get_by_label("Conflicts: 0").accesskit_node().role(), egui::accesskit::Role::Label);
+}
+
+#[test]
+fn a_callout_paints_its_own_sign_in_its_tone_and_shows_its_body() {
+    let tone = Tone::new(Color32::from_rgb(10, 20, 30), Color32::from_rgb(200, 100, 50));
+    let mut h = harness(Vec::<Color32>::new(), move |ui, painted| {
+        painted.clear();
+        Callout::new("").title("Freeze from Friday").tone(tone).icon(|_, _, color| painted.push(color)).show_with(ui, |ui| {
+            ui.label("Deployments to production wait until Monday");
+        });
+        EmptyState::new("No merge request").icon(|_, _, color| painted.push(color)).show(ui);
+    });
+    h.run();
+    assert_eq!(h.state().first(), Some(&tone.fg));
+    assert_eq!(h.state().len(), 2, "the empty state's own icon is painted too");
+    assert!(h.query_by_label("Deployments to production wait until Monday").is_some());
+}
+
+#[test]
+fn a_badge_with_a_lead_is_wider_than_without() {
+    let mut h = harness((0.0f32, 0.0f32, 0.0f32), |ui, (plain, dot, icon)| {
+        let tone = Kit::get(ui.ctx()).tones.success;
+        *plain = ui.add(Badge::new("Running", tone)).rect.width();
+        *dot = ui.add(Badge::new("Running", tone).dot()).rect.width();
+        *icon = ui.add(Badge::new("Running", tone).icon(glyph::check)).rect.width();
+    });
+    h.run();
+    let (plain, dot, icon) = *h.state();
+    assert!(dot > plain + 10.0 && icon > plain + 10.0, "{plain} {dot} {icon}");
+}
+
+#[test]
+fn a_password_field_has_no_clear_button() {
+    let mut h = harness(String::from("glpat-secret"), |ui, text| {
+        Field::new(text).hint("Token").password(true).error(true).mono().show(ui);
+    });
+    h.run();
+    assert!(h.query_by_label("Clear").is_none());
+    assert!(h.query_by_label("Token").is_some());
+}
+
+#[test]
+fn card_frames_outline_one_device_pixel_at_the_current_scale() {
+    for ppp in [1.0, 1.25, 1.5, 2.0] {
+        let ctx = Context::default();
+        ctx.set_pixels_per_point(ppp);
+        let mut stroke = 0.0;
+        let mut output =
+            ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0))), ..Default::default() }, |ui| {
+                stroke = Card::new().frame_for(ui).stroke.width;
+            });
+        output.textures_delta.clear();
+        assert!((stroke * ppp - 1.0).abs() < 1e-4, "{ppp}: {stroke}");
+        assert_eq!(Card::new().frame(&Kit::get(&ctx)).stroke.width, 1.0);
+    }
+}
+
+#[test]
+fn stat_bars_mark_the_current_period_in_the_accent() {
+    let ctx = Context::default();
+    let kit = Kit::get(&ctx);
+    let mut output = FullOutput::default();
+    for _ in 0..2 {
+        output = ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(300.0, 300.0))), ..Default::default() }, |ui| {
+            Stat::new("Merged", "12").bars(&[Some(3.0), None, Some(8.0), Some(12.0)]).caption("this week").caption_color(Color32::RED).show(ui);
+        });
+        output.textures_delta.clear();
+    }
+    let fills: Vec<Color32> = output
+        .shapes
+        .into_iter()
+        .filter_map(|s| match s.shape {
+            Shape::Rect(r) => Some(r.fill),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(fills.iter().filter(|c| **c == kit.accent).count(), 1, "{fills:?}");
+    assert_eq!(fills.iter().filter(|c| **c == kit.accent.gamma_multiply(0.35)).count(), 2, "{fills:?}");
 }

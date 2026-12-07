@@ -1,8 +1,11 @@
 //! Messages in the page: a callout (banner) and an empty state.
 
-use egui::{CornerRadius, CursorIcon, Frame, Margin, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2};
+use egui::{Color32, CornerRadius, CursorIcon, Frame, Margin, Painter, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2};
 
-use super::{Button, Kit, Status, Variant, focus_ring, glyph};
+use super::paint::hairline_width;
+use super::{Button, Kit, Status, Tone, Variant, focus_ring, glyph};
+
+type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
 
 /// A message across the page, in the tone of its [`Status`], led by its sign: "Since last
 /// session: 1 merged · 1 closed". Calm by design: it sits in the flow, never over it.
@@ -16,6 +19,8 @@ pub struct Callout<'a> {
     text: &'a str,
     title: Option<&'a str>,
     status: Status,
+    tone: Option<Tone>,
+    icon: Option<PaintIcon<'a>>,
     dismissible: Option<&'a str>,
 }
 
@@ -28,11 +33,25 @@ pub struct CalloutResponse {
 
 impl<'a> Callout<'a> {
     pub fn new(text: &'a str) -> Self {
-        Self { text, title: None, status: Status::Info, dismissible: None }
+        Self { text, title: None, status: Status::Info, tone: None, icon: None, dismissible: None }
     }
 
     pub fn status(mut self, status: Status) -> Self {
         self.status = status;
+        self
+    }
+
+    /// Any tone instead of the status's one (an app hue: a freeze in blue, a quiet notice in
+    /// grey). The status still names the default sign.
+    pub fn tone(mut self, tone: impl Into<Tone>) -> Self {
+        self.tone = Some(tone.into());
+        self
+    }
+
+    /// The app's own sign instead of the status's, painted in a 16-point square in the tone's
+    /// foreground (a snowflake for a freeze, a key for a token).
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
+        self.icon = Some(Box::new(paint));
         self
     }
 
@@ -55,12 +74,18 @@ impl<'a> Callout<'a> {
     }
 
     pub fn show(self, ui: &mut Ui) -> CalloutResponse {
+        self.show_with(ui, |_| {})
+    }
+
+    /// Draws the callout with `body` under its text: more lines, a link, the actions that
+    /// resolve it. An empty text leaves the room to `body` (after the title, if any).
+    pub fn show_with(self, ui: &mut Ui, body: impl FnOnce(&mut Ui)) -> CalloutResponse {
         let kit = Kit::for_ui(ui);
-        let tone = kit.tone(self.status);
+        let tone = self.tone.unwrap_or_else(|| kit.tone(self.status));
         let mut dismissed = false;
         let response = Frame::new()
             .fill(tone.bg)
-            .stroke(Stroke::new(1.0, tone.fg.gamma_multiply(0.35)))
+            .stroke(Stroke::new(hairline_width(ui.ctx().pixels_per_point()), tone.fg.gamma_multiply(0.35)))
             .corner_radius(CornerRadius::same(kit.radii.large))
             .inner_margin(Margin::symmetric(14, 11))
             .show(ui, |ui| {
@@ -68,7 +93,11 @@ impl<'a> Callout<'a> {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
                     let (icon, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                    glyph::status(ui.painter(), icon.translate(vec2(0.0, 1.0)), self.status, tone.fg);
+                    let icon = icon.translate(vec2(0.0, 1.0));
+                    match self.icon {
+                        Some(paint) => paint(ui.painter(), icon, tone.fg),
+                        None => glyph::status(ui.painter(), icon, self.status, tone.fg),
+                    }
                     let close = if self.dismissible.is_some() { 26.0 } else { 0.0 };
                     let text_width = (ui.available_width() - close).max(40.0);
                     ui.vertical(|ui| {
@@ -77,7 +106,10 @@ impl<'a> Callout<'a> {
                         if let Some(title) = self.title {
                             ui.label(RichText::new(title).font(kit.strong_font(0.0)).color(kit.text));
                         }
-                        ui.label(RichText::new(self.text).color(kit.text));
+                        if !self.text.is_empty() {
+                            ui.label(RichText::new(self.text).color(kit.text));
+                        }
+                        body(ui);
                     });
                     if let Some(name) = self.dismissible {
                         let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
@@ -105,11 +137,12 @@ pub struct EmptyState<'a> {
     text: Option<&'a str>,
     action: Option<&'a str>,
     status: Status,
+    icon: Option<PaintIcon<'a>>,
 }
 
 impl<'a> EmptyState<'a> {
     pub fn new(title: &'a str) -> Self {
-        Self { title, text: None, action: None, status: Status::Neutral }
+        Self { title, text: None, action: None, status: Status::Neutral, icon: None }
     }
 
     pub fn text(mut self, text: &'a str) -> Self {
@@ -129,6 +162,13 @@ impl<'a> EmptyState<'a> {
         self
     }
 
+    /// The app's own sign instead of the status's (what the page lists: merge requests, a
+    /// bell), painted in a 22-point square in the tone's foreground.
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
+        self.icon = Some(Box::new(paint));
+        self
+    }
+
     /// Draws the empty state centred in the available width; returns the action's response.
     pub fn show(self, ui: &mut Ui) -> Option<Response> {
         let kit = Kit::for_ui(ui);
@@ -137,7 +177,11 @@ impl<'a> EmptyState<'a> {
             ui.spacing_mut().item_spacing.y = 8.0;
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
             ui.painter().circle_filled(rect.center(), 22.0, tone.bg);
-            glyph::status(ui.painter(), Rect::from_center_size(rect.center(), Vec2::splat(22.0)), self.status, tone.fg);
+            let sign = Rect::from_center_size(rect.center(), Vec2::splat(22.0));
+            match self.icon {
+                Some(paint) => paint(ui.painter(), sign, tone.fg),
+                None => glyph::status(ui.painter(), sign, self.status, tone.fg),
+            }
             ui.add_space(2.0);
             ui.label(RichText::new(self.title).font(kit.strong_font(1.0)).color(kit.text));
             if let Some(text) = self.text {

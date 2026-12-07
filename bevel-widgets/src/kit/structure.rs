@@ -2,7 +2,7 @@
 
 use egui::{CornerRadius, Frame, InnerResponse, Margin, Response, RichText, Role, Sense, Stroke, Ui, Widget, WidgetInfo, pos2, vec2};
 
-use super::paint::Crisp as _;
+use super::paint::{Crisp as _, hairline_width};
 use super::{Kit, Tone};
 
 /// A card on the content area: a surface, a soft outline, a large radius, and optionally a
@@ -35,20 +35,31 @@ impl<'a> Card<'a> {
         self
     }
 
-    /// The card's frame, to show it with egui's own `Frame` API.
+    /// The card's frame, to show it with egui's own `Frame` API. Its outline is one point
+    /// wide: [`Card::frame_for`] makes it one device pixel, as [`Card::show`] draws it.
     pub fn frame(&self, kit: &Kit) -> Frame {
+        self.frame_with(kit, 1.0)
+    }
+
+    /// The card's frame as [`Card::show`] draws it in `ui`: the installed kit, and an outline
+    /// one crisp device pixel wide at the current scale.
+    pub fn frame_for(&self, ui: &Ui) -> Frame {
+        self.frame_with(&Kit::for_ui(ui), hairline_width(ui.ctx().pixels_per_point()))
+    }
+
+    fn frame_with(&self, kit: &Kit, stroke: f32) -> Frame {
         let (fill, border) = match self.tone {
             Some(tone) => (tone.bg, tone.fg.gamma_multiply(0.7)),
             None => (kit.surface, kit.border_soft),
         };
-        Frame::new().fill(fill).stroke(Stroke::new(1.0, border)).corner_radius(CornerRadius::same(kit.radii.large)).inner_margin(self.margin)
+        Frame::new().fill(fill).stroke(Stroke::new(stroke, border)).corner_radius(CornerRadius::same(kit.radii.large)).inner_margin(self.margin)
     }
 
     /// Draws the card across the available width, `body` inside it.
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
         let kit = Kit::for_ui(ui);
         let title = self.title;
-        self.frame(&kit).show(ui, |ui| {
+        self.frame_for(ui).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.vertical(|ui| {
                 if let Some(title) = title {

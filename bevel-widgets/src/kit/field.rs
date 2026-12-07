@@ -22,11 +22,25 @@ pub struct Field<'a> {
     active: bool,
     clear: Option<&'a str>,
     id_salt: Option<egui::IdSalt>,
+    password: bool,
+    error: bool,
+    mono: bool,
 }
 
 impl<'a> Field<'a> {
     pub fn new(text: &'a mut String) -> Self {
-        Self { text, hint: "", icon: None, width: None, active: false, clear: Some("Clear"), id_salt: None }
+        Self {
+            text,
+            hint: "",
+            icon: None,
+            width: None,
+            active: false,
+            clear: Some("Clear"),
+            id_salt: None,
+            password: false,
+            error: false,
+            mono: false,
+        }
     }
 
     /// Shown, muted, while the field is empty; also its accessible name.
@@ -63,6 +77,24 @@ impl<'a> Field<'a> {
         self
     }
 
+    /// Hides what is typed (a token, a password). A hidden field has no clear button.
+    pub fn password(mut self, password: bool) -> Self {
+        self.password = password;
+        self
+    }
+
+    /// Outlines the field in the danger tone: what it holds is wrong (the app says why).
+    pub fn error(mut self, error: bool) -> Self {
+        self.error = error;
+        self
+    }
+
+    /// Monospace text: a URL, an id, a branch pattern.
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
     pub fn id_salt(mut self, salt: impl egui::AsIdSalt) -> Self {
         self.id_salt = Some(egui::IdSalt::new(salt));
         self
@@ -87,7 +119,7 @@ impl<'a> Field<'a> {
             icon(ui.painter(), Rect::from_center_size(pos2(inner.left() + 7.0, rect.center().y), Vec2::splat(14.0)), kit.text_muted);
             inner.min.x += 22.0;
         }
-        let show_clear = self.clear.is_some() && !self.text.is_empty();
+        let show_clear = self.clear.is_some() && !self.password && !self.text.is_empty();
         if show_clear {
             inner.max.x -= 22.0;
         }
@@ -97,6 +129,8 @@ impl<'a> Field<'a> {
             .margin(Margin::ZERO)
             .hint_text(RichText::new(self.hint).color(kit.text_muted))
             .text_color(kit.text)
+            .password(self.password)
+            .font(if self.mono { egui::FontId::monospace(kit.text_size - 0.5) } else { kit.font(0.0) })
             .align(egui::Align2::LEFT_CENTER);
         let mut response = ui.put(inner, edit);
         let hint = self.hint;
@@ -116,7 +150,13 @@ impl<'a> Field<'a> {
                 ui.memory_mut(|m| m.request_focus(id));
             }
         }
-        let border = if self.active || response.has_focus() { kit.accent } else { kit.border };
+        let border = if self.error {
+            kit.tones.danger.fg
+        } else if self.active || response.has_focus() {
+            kit.accent
+        } else {
+            kit.border
+        };
         ui.painter().crisp_frame(rect, radius, Color32::TRANSPARENT, border);
         response
     }

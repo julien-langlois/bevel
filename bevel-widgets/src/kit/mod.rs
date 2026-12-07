@@ -1,7 +1,7 @@
 //! A ready-to-use set of everyday controls drawn from one set of design roles: buttons, a
 //! switch, a segmented control, chips and badges, status dots, avatars, progress bars, figure
-//! tiles, callouts, section headers, dividers, key/value rows, keycaps, an empty state, cards
-//! and a text field.
+//! tiles, callouts, section headers, dividers, key/value rows, keycaps, an empty state, cards,
+//! choice and legend chips, and a text field.
 //!
 //! Every control reads its colors, radii and sizes from a [`Kit`]: the app installs one once
 //! ([`Kit::install`], or `bevel_theme::Theme::apply`, which derives it from the theme's tokens)
@@ -38,7 +38,7 @@ mod switch;
 pub use bars::{ProgressBar, StackedBar};
 pub use button::{Button, ButtonSize, Variant};
 pub use callout::{Callout, CalloutResponse, EmptyState};
-pub use chips::{Badge, Counter, FilterChip};
+pub use chips::{Badge, ChoiceChip, Counter, FilterChip, LegendChip};
 pub use field::Field;
 pub use segmented::Segmented;
 pub use stat::{MetricRow, Stat, Trend};

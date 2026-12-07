@@ -1,8 +1,17 @@
 //! Small rounded labels: state badges, count bubbles and filter chips.
 
-use egui::{Color32, CornerRadius, CursorIcon, FontId, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, Widget, WidgetInfo, vec2};
+use egui::{Color32, CornerRadius, CursorIcon, FontId, Painter, Rect, Response, Role, Sense, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
 
+use super::paint::Crisp as _;
 use super::{Kit, Tone, focus_ring};
+
+type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
+
+/// What a [`Badge`] shows before its text.
+enum Lead<'a> {
+    Dot,
+    Icon(PaintIcon<'a>),
+}
 
 /// A tone-colored label: a state (`MERGED`, `Active`), a tag, a label from a tracker.
 ///
@@ -17,11 +26,12 @@ pub struct Badge<'a> {
     mono: bool,
     pill: bool,
     outlined: bool,
+    lead: Option<Lead<'a>>,
 }
 
 impl<'a> Badge<'a> {
     pub fn new(text: &'a str, tone: impl Into<Tone>) -> Self {
-        Self { text, tone: tone.into(), strong: false, mono: false, pill: false, outlined: false }
+        Self { text, tone: tone.into(), strong: false, mono: false, pill: false, outlined: false, lead: None }
     }
 
     /// Strong, slightly spaced capitals: for states.
@@ -47,6 +57,19 @@ impl<'a> Badge<'a> {
         self.outlined = true;
         self
     }
+
+    /// A dot in the tone before the text: a live state ("● Running").
+    pub fn dot(mut self) -> Self {
+        self.lead = Some(Lead::Dot);
+        self
+    }
+
+    /// A mark before the text, painted by the app in a square four fifths of the text's height,
+    /// in the tone's foreground (a check, a branch glyph).
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
+        self.lead = Some(Lead::Icon(Box::new(paint)));
+        self
+    }
 }
 
 impl Widget for Badge<'_> {
@@ -67,15 +90,31 @@ impl Widget for Badge<'_> {
         }
         let galley = ui.painter().layout_job(job);
         let padding = vec2(7.0, 2.0);
-        let (rect, response) = ui.allocate_exact_size(galley.size() + padding * 2.0, Sense::hover());
+        let side = galley.size().y;
+        let lead = match self.lead {
+            None => 0.0,
+            Some(Lead::Dot) => 6.0 + 5.0,
+            Some(Lead::Icon(_)) => side + 3.0,
+        };
+        let (rect, response) = ui.allocate_exact_size(galley.size() + padding * 2.0 + vec2(lead, 0.0), Sense::hover());
         if ui.is_rect_visible(rect) {
             let radius = if self.pill { CornerRadius::same((rect.height() / 2.0).ceil() as u8) } else { CornerRadius::same(kit.radii.small) };
             if self.outlined {
-                ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, self.tone.fg.gamma_multiply(0.6)), StrokeKind::Inside);
+                ui.painter().crisp_frame(rect, radius, Color32::TRANSPARENT, self.tone.fg.gamma_multiply(0.6));
             } else {
                 ui.painter().rect_filled(rect, radius, self.tone.bg);
             }
-            ui.painter().galley(rect.min + padding, galley, self.tone.fg);
+            let left = rect.left() + padding.x;
+            match self.lead {
+                None => {}
+                Some(Lead::Dot) => {
+                    ui.painter().circle_filled(pos2(left + 3.0, rect.center().y), 3.0, self.tone.fg);
+                }
+                Some(Lead::Icon(paint)) => {
+                    paint(ui.painter(), Rect::from_center_size(pos2(left + side / 2.0, rect.center().y), Vec2::splat(side * 0.8)), self.tone.fg)
+                }
+            }
+            ui.painter().galley(pos2(left + lead, rect.top() + padding.y), galley, self.tone.fg);
         }
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.text));
         response
@@ -197,8 +236,144 @@ impl Widget for FilterChip<'_> {
                 (Color32::TRANSPARENT, kit.border, kit.text_secondary)
             };
             let radius = CornerRadius::same((height / 2.0) as u8);
-            ui.painter().rect(rect, radius, fill, Stroke::new(1.0, border), StrokeKind::Inside);
+            ui.painter().crisp_frame(rect, radius, fill, border);
             ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
+        }
+        focus_ring(ui, &kit, &response, (height / 2.0) as u8);
+        response.on_hover_cursor(CursorIcon::PointingHand)
+    }
+}
+
+/// One choice of a small set, as a chip: a persona, a start page. Clicking it picks it (the app
+/// sets `selected` from the response); screen readers hear a radio button. Picked, it is
+/// outlined in the accent on the selection fill, or filled with the accent when
+/// [`ChoiceChip::solid`].
+pub struct ChoiceChip<'a> {
+    selected: bool,
+    text: &'a str,
+    solid: bool,
+}
+
+impl<'a> ChoiceChip<'a> {
+    pub fn new(selected: bool, text: &'a str) -> Self {
+        Self { selected, text, solid: false }
+    }
+
+    /// A fully rounded pill filled with the accent once picked: the louder look, for a choice
+    /// that stands alone in its row.
+    pub fn solid(mut self) -> Self {
+        self.solid = true;
+        self
+    }
+}
+
+impl Widget for ChoiceChip<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let kit = Kit::for_ui(ui);
+        let on = self.selected;
+        let font = if on && !self.solid { kit.strong_font(-0.5) } else { kit.medium_font(if self.solid { -1.0 } else { -0.5 }) };
+        let galley = ui.painter().layout_no_wrap(self.text.to_owned(), font, Color32::PLACEHOLDER);
+        let height = if self.solid { 30.0 } else { 32.0 };
+        let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + if self.solid { 24.0 } else { 26.0 }, height), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::RadioButton, ui.is_enabled(), on, self.text));
+        let radius = if self.solid { (height / 2.0) as u8 } else { kit.radii.medium };
+        if ui.is_rect_visible(rect) {
+            let (fill, border, color) = match (on, self.solid, response.hovered()) {
+                (true, true, _) => (kit.accent_fill, kit.accent_fill, kit.on_accent),
+                (true, false, _) => (kit.selection, kit.accent, kit.text),
+                (false, _, true) => (kit.raised, kit.text_muted, kit.text),
+                (false, _, false) => (Color32::TRANSPARENT, kit.border, kit.text_secondary),
+            };
+            ui.painter().crisp_frame(rect, CornerRadius::same(radius), fill, border);
+            ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
+        }
+        focus_ring(ui, &kit, &response, radius);
+        response.on_hover_cursor(CursorIcon::PointingHand)
+    }
+}
+
+/// A clickable legend entry that filters by what it names: a dot, the name and a count
+/// ("● Conflict 1"). [`LegendChip::selected`] fills it with its tone (the filter in use);
+/// [`LegendChip::dimmed`] fades it (another one is in use). The app acts on the click.
+pub struct LegendChip<'a> {
+    text: &'a str,
+    count: &'a str,
+    tone: Tone,
+    dot: Option<Color32>,
+    selected: bool,
+    dimmed: bool,
+    outlined: bool,
+    count_in_tone: bool,
+}
+
+impl<'a> LegendChip<'a> {
+    pub fn new(text: &'a str, count: &'a str, tone: impl Into<Tone>) -> Self {
+        Self { text, count, tone: tone.into(), dot: None, selected: false, dimmed: false, outlined: false, count_in_tone: false }
+    }
+
+    /// The dot's color, when it differs from the tone's foreground (a chart's swatch).
+    pub fn dot_color(mut self, color: Color32) -> Self {
+        self.dot = Some(color);
+        self
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    pub fn dimmed(mut self, dimmed: bool) -> Self {
+        self.dimmed = dimmed;
+        self
+    }
+
+    /// A soft outline while idle: chips standing on their own rather than under a chart.
+    pub fn outlined(mut self) -> Self {
+        self.outlined = true;
+        self
+    }
+
+    /// The count in the tone's foreground (when it is not "0"): counts that call for action.
+    pub fn count_in_tone(mut self) -> Self {
+        self.count_in_tone = true;
+        self
+    }
+}
+
+impl Widget for LegendChip<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let kit = Kit::for_ui(ui);
+        let text_color = if self.dimmed { kit.text_muted } else { kit.text_secondary };
+        let count_color = if self.dimmed {
+            kit.text_muted
+        } else if self.count_in_tone && self.count != "0" {
+            self.tone.fg
+        } else {
+            kit.text
+        };
+        let name = ui.painter().layout_no_wrap(self.text.to_owned(), kit.medium_font(-1.5), text_color);
+        let count = ui.painter().layout_no_wrap(self.count.to_owned(), kit.strong_font(-1.5), count_color);
+        let height = 24.0;
+        let (rect, response) = ui.allocate_exact_size(vec2(10.0 + 13.0 + name.size().x + 6.0 + count.size().x + 10.0, height), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), self.selected, format!("{} {}", self.text, self.count)));
+        let radius = CornerRadius::same((height / 2.0) as u8);
+        if ui.is_rect_visible(rect) {
+            if self.selected {
+                ui.painter().crisp_frame(rect, radius, self.tone.bg, self.tone.fg);
+            } else if response.hovered() {
+                ui.painter().rect_filled(rect, radius, kit.raised);
+            } else if self.outlined {
+                ui.painter().crisp_frame(rect, radius, Color32::TRANSPARENT, kit.border_soft);
+            }
+            let dot = self.dot.unwrap_or(self.tone.fg);
+            let dot = if self.dimmed { dot.gamma_multiply(0.35) } else { dot };
+            let mut x = rect.left() + 10.0;
+            ui.painter().circle_filled(pos2(x + 3.5, rect.center().y), 3.5, dot);
+            x += 13.0;
+            let name_width = name.size().x;
+            ui.painter().galley(pos2(x, rect.center().y - name.size().y / 2.0), name, text_color);
+            x += name_width + 6.0;
+            ui.painter().galley(pos2(x, rect.center().y - count.size().y / 2.0), count, count_color);
         }
         focus_ring(ui, &kit, &response, (height / 2.0) as u8);
         response.on_hover_cursor(CursorIcon::PointingHand)

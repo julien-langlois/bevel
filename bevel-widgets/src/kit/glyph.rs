@@ -99,3 +99,10 @@ pub fn chevron(painter: &Painter, rect: Rect, open: bool, color: Color32) {
 pub fn dot(painter: &Painter, rect: Rect, diameter: f32, color: Color32) {
     painter.circle_filled(pos2(rect.center().x, rect.center().y), diameter / 2.0, color);
 }
+
+/// A clock face showing ten past ten: a time, a figure from the history.
+pub fn clock(painter: &Painter, rect: Rect, color: Color32) {
+    let s = stroke(rect, color);
+    painter.circle_stroke(rect.center(), rect.width() * 0.44, s);
+    painter.add(Shape::line(vec![at(rect, 0.5, 0.26), at(rect, 0.5, 0.52), at(rect, 0.68, 0.62)], s));
+}
