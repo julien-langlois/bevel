@@ -5,6 +5,8 @@
 //! cards in a resizable split. The guide (`book/`) includes its code between the `ANCHOR`
 //! comments, `src/bin/gallery.rs` runs it in a window, and `tests/screenshots.rs` renders it.
 
+pub mod kit;
+
 use bevel_theme::{Chip, Mode, Theme};
 use bevel_widgets::buttons::IconButton;
 use bevel_widgets::layout::{ResizeHandle, ResizeHandleStyle, SplitAxis, SplitSize, split_rect};

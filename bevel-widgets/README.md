@@ -6,6 +6,9 @@ interaction; `layout` provides toolbar fitting, split geometry and resize handle
 `docking` supplies transactional panel moves and an optional docking surface.
 `fonts` installs the UI font stack, the same fallback order in every app.
 `localized` supplies number fields that write and read the user's region's numbers.
+`kit` is a ready-to-use set of everyday controls (buttons, switch, segmented control, chips,
+badges, bars, figure tiles, callouts, cards, keycaps, a text field) drawn from one `Kit` of
+design roles, crisp on the device pixel grid at fractional scales (see the guide's kit page).
 The controls were extracted from the craft-libs apps (DesignCraft, VectorCraft, PhotoCraft and
 others; see [UPSTREAM.md](https://github.com/julien-langlois/bevel/blob/main/UPSTREAM.md)), whose
 [audit](https://github.com/storytold/craft-libs/blob/bd97cb760c36c4398def923817702a7e7f3096af/docs/ui-components-audit.md#adoption-and-acceptance) records their scope and acceptance
