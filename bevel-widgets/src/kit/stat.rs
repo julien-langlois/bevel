@@ -2,10 +2,14 @@
 
 use egui::{Color32, CornerRadius, CursorIcon, Margin, Painter, Rangef, Rect, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
+use std::panic::AssertUnwindSafe;
+
 use super::paint::Crisp as _;
 use super::{Kit, Tone, glyph};
 
-type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
+/// `Send` and `Sync` closures, asserted unwind-safe (called once, while drawing): the widget
+/// keeps the auto traits of its other fields.
+type PaintIcon<'a> = AssertUnwindSafe<Box<dyn FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a>>;
 
 /// Which way a figure moved, and whether that is good news.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -241,8 +245,8 @@ impl<'a> MetricRow<'a> {
 
     /// A small mark before the name, painted by the app in an 11-point square in the muted
     /// text color (where the figure comes from).
-    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
-        self.icon = Some(Box::new(paint));
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a) -> Self {
+        self.icon = Some(AssertUnwindSafe(Box::new(paint)));
         self
     }
 }
@@ -266,7 +270,7 @@ impl egui::Widget for MetricRow<'_> {
                 ui.painter().rect_filled(rect.expand2(vec2(6.0, 0.0)), CornerRadius::same(kit.radii.small), kit.raised);
             }
             let mut x = rect.left() + self.indent;
-            if let Some(icon) = self.icon {
+            if let Some(AssertUnwindSafe(icon)) = self.icon {
                 icon(ui.painter(), Rect::from_center_size(pos2(x + 5.5, rect.center().y), egui::Vec2::splat(11.0)), kit.text_muted);
                 x += 11.0 + 5.0;
             }

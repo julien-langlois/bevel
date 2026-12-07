@@ -2,10 +2,14 @@
 
 use egui::{Color32, CornerRadius, CursorIcon, FontId, Painter, Rect, Response, Role, Sense, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
 
+use std::panic::AssertUnwindSafe;
+
 use super::paint::Crisp as _;
 use super::{Kit, Tone, focus_ring};
 
-type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
+/// `Send` and `Sync` closures, asserted unwind-safe (called once, while drawing): the widget
+/// keeps the auto traits of its other fields.
+type PaintIcon<'a> = AssertUnwindSafe<Box<dyn FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a>>;
 
 /// What a [`Badge`] shows before its text.
 enum Lead<'a> {
@@ -66,8 +70,8 @@ impl<'a> Badge<'a> {
 
     /// A mark before the text, painted by the app in a square four fifths of the text's height,
     /// in the tone's foreground (a check, a branch glyph).
-    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
-        self.lead = Some(Lead::Icon(Box::new(paint)));
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a) -> Self {
+        self.lead = Some(Lead::Icon(AssertUnwindSafe(Box::new(paint))));
         self
     }
 }
@@ -110,7 +114,7 @@ impl Widget for Badge<'_> {
                 Some(Lead::Dot) => {
                     ui.painter().circle_filled(pos2(left + 3.0, rect.center().y), 3.0, self.tone.fg);
                 }
-                Some(Lead::Icon(paint)) => {
+                Some(Lead::Icon(AssertUnwindSafe(paint))) => {
                     paint(ui.painter(), Rect::from_center_size(pos2(left + side / 2.0, rect.center().y), Vec2::splat(side * 0.8)), self.tone.fg)
                 }
             }

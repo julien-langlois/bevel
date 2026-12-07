@@ -655,3 +655,16 @@ fn a_callout_puts_its_trailing_action_at_its_right_and_keeps_the_dismiss_last() 
     h.run();
     assert_eq!(*h.state(), 1);
 }
+
+/// Kit widgets stay `Send`, `Sync` and unwind-safe: losing one breaks downstream code (semver).
+#[test]
+fn widgets_keep_their_auto_traits() {
+    fn auto<T: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+    auto::<Badge<'static>>();
+    auto::<Callout<'static>>();
+    auto::<EmptyState<'static>>();
+    auto::<MetricRow<'static>>();
+    auto::<Stat<'static>>();
+    auto::<ChoiceChip<'static>>();
+    auto::<LegendChip<'static>>();
+}

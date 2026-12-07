@@ -5,10 +5,14 @@ use egui::{
     vec2,
 };
 
+use std::panic::AssertUnwindSafe;
+
 use super::paint::hairline_width;
 use super::{Button, Kit, Status, Tone, Variant, focus_ring, glyph};
 
-type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
+/// `Send` and `Sync` closures, asserted unwind-safe (called once, while drawing): the widget
+/// keeps the auto traits of its other fields.
+type PaintIcon<'a> = AssertUnwindSafe<Box<dyn FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a>>;
 
 /// A message across the page, in the tone of its [`Status`], led by its sign: "Since last
 /// session: 1 merged · 1 closed". Calm by design: it sits in the flow, never over it.
@@ -53,8 +57,8 @@ impl<'a> Callout<'a> {
 
     /// The app's own sign instead of the status's, painted in a 16-point square in the tone's
     /// foreground (a snowflake for a freeze, a key for a token).
-    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
-        self.icon = Some(Box::new(paint));
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a) -> Self {
+        self.icon = Some(AssertUnwindSafe(Box::new(paint)));
         self
     }
 
@@ -110,7 +114,7 @@ impl<'a> Callout<'a> {
                     let (icon, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                     let icon = icon.translate(vec2(0.0, 1.0));
                     match self.icon {
-                        Some(paint) => paint(ui.painter(), icon, tone.fg),
+                        Some(AssertUnwindSafe(paint)) => paint(ui.painter(), icon, tone.fg),
                         None => glyph::status(ui.painter(), icon, self.status, tone.fg),
                     }
                     // Right to left: the dismiss button, the trailing content, then the
@@ -184,8 +188,8 @@ impl<'a> EmptyState<'a> {
 
     /// The app's own sign instead of the status's (what the page lists: merge requests, a
     /// bell), painted in a 22-point square in the tone's foreground.
-    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + 'a) -> Self {
-        self.icon = Some(Box::new(paint));
+    pub fn icon(mut self, paint: impl FnOnce(&Painter, Rect, Color32) + Send + Sync + 'a) -> Self {
+        self.icon = Some(AssertUnwindSafe(Box::new(paint)));
         self
     }
 
@@ -199,7 +203,7 @@ impl<'a> EmptyState<'a> {
             ui.painter().circle_filled(rect.center(), 22.0, tone.bg);
             let sign = Rect::from_center_size(rect.center(), Vec2::splat(22.0));
             match self.icon {
-                Some(paint) => paint(ui.painter(), sign, tone.fg),
+                Some(AssertUnwindSafe(paint)) => paint(ui.painter(), sign, tone.fg),
                 None => glyph::status(ui.painter(), sign, self.status, tone.fg),
             }
             ui.add_space(2.0);
