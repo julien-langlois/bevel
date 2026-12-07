@@ -1,6 +1,8 @@
 //! An on/off switch with its label.
 
-use egui::{Color32, CornerRadius, CursorIcon, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo, pos2, vec2};
+use egui::{Color32, CornerRadius, CursorIcon, Response, Role, Sense, Ui, Widget, WidgetInfo, pos2, vec2};
+
+use super::paint::Crisp as _;
 
 use super::{Kit, focus_ring_at};
 
@@ -48,7 +50,7 @@ impl Widget for Switch<'_> {
             // Off, an outline: the track reads on any surface, not only its knob.
             if how_on < 1.0 {
                 let outline = kit.text_muted.gamma_multiply(0.55 * (1.0 - how_on));
-                ui.painter().rect_stroke(track, radius, Stroke::new(1.0, outline), StrokeKind::Inside);
+                ui.painter().crisp_frame(track, radius, Color32::TRANSPARENT, outline);
             }
             let knob = TRACK.y / 2.0 - 2.0;
             let x = egui::lerp(track.left() + TRACK.y / 2.0..=track.right() - TRACK.y / 2.0, how_on);

@@ -9,6 +9,7 @@
 mod fixtures;
 
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use egui::{Color32, Context, Event, FullOutput, Modifiers, PointerButton, Pos2, RawInput, Rect, Response, TextureId, Ui};
 use egui_kittest::{TestRenderer, wgpu::WgpuTestRenderer};
@@ -26,6 +27,16 @@ struct Mesh {
 struct Capture {
     image: RgbaImage,
     meshes: Option<Vec<Mesh>>,
+}
+
+/// The one offscreen renderer every test of this file draws with, one test at a time.
+///
+/// Software Vulkan (Mesa's lavapipe, on CI runners) can crash when several devices are
+/// created or torn down at once on parallel test threads; a single device, never
+/// dropped and taken in turn, avoids that and saves its setup per test.
+fn gpu() -> MutexGuard<'static, WgpuTestRenderer> {
+    static GPU: OnceLock<Mutex<WgpuTestRenderer>> = OnceLock::new();
+    GPU.get_or_init(|| Mutex::new(WgpuTestRenderer::new())).lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn context(theme: Theme, scale: f32) -> Context {
@@ -184,7 +195,7 @@ impl Artifacts {
 
 #[test]
 fn rendered_controls_match_independent_reference_pixels_and_meshes() {
-    let mut renderer = WgpuTestRenderer::new();
+    let mut renderer = gpu();
     let mut artifacts = Artifacts::new("controls");
     let mut count = 0;
     for component in Component::ALL {
@@ -213,7 +224,7 @@ fn rendered_controls_match_independent_reference_pixels_and_meshes() {
 
 #[test]
 fn visual_comparisons_detect_color_spacing_and_stroke_mutations() {
-    let mut renderer = WgpuTestRenderer::new();
+    let mut renderer = gpu();
     let mut artifacts = Artifacts::new("negative-controls");
     let mut count = 0;
     for theme in [Theme::Light, Theme::Dark] {
@@ -241,7 +252,7 @@ fn toolbar_fitting_matches_literal_group_and_overflow_positions() {
     use bevel_widgets::layout::fit_toolbar;
     use egui::{Align, Layout, Stroke, StrokeKind, UiBuilder, pos2, vec2};
 
-    let mut renderer = WgpuTestRenderer::new();
+    let mut renderer = gpu();
     let mut artifacts = Artifacts::new("toolbar");
     let mut count = 0;
     // Independently specified rectangles: three natural groups, one group + More, More only.
@@ -295,7 +306,7 @@ fn widget_palette_renders_all_five_states_with_existing_borders_and_expansion() 
     use bevel_widgets::theme::WidgetPalette;
     use egui::{CornerRadius, Stroke, StrokeKind, pos2, vec2};
 
-    let mut renderer = WgpuTestRenderer::new();
+    let mut renderer = gpu();
     let mut artifacts = Artifacts::new("widget-palette");
     for theme in [Theme::Light, Theme::Dark] {
         for scale in [1.0, 1.5, 2.0] {

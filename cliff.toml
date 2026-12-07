@@ -8,11 +8,11 @@ header = """
 All notable changes to this project will be documented in this file.\n
 """
 body = """
-{#- A crate, a path or a code name opening the line keeps its case (serde_json, pin-project-lite,
-    bevel::kit, `Kit`); any other first word is capitalised. -#}
+{#- A line opening on a code name keeps its case: a path or identifier (tracker.db, app.rs,
+    serde_json, bevel::kit, `Kit`) or a hyphenated crate followed by its version
+    (pin-project-lite 0.2.19). Any other first word is capitalised, hyphenated words included. -#}
 {%- macro subject(message) -%}
-    {%- set first = message | split(pat=" ") | first -%}
-    {%- if first is containing("_") or first is containing("-") or first is containing("::") or first is containing(".") or first is starting_with("`") -%}
+    {%- if message is matching("^(`|[^ ]*(_|::|\\.))") or message is matching("^[a-z0-9]+(-[a-z0-9]+)+ v?[0-9]") -%}
         {{ message }}
     {%- else -%}
         {{ message | upper_first }}

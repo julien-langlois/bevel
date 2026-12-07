@@ -31,7 +31,8 @@ pub enum ButtonSize {
 
 type PaintIcon<'a> = Box<dyn FnOnce(&Painter, Rect, Color32) + 'a>;
 
-/// A text button. Its text is its accessible name; Enter and Space press it when focused.
+/// A text button. Its text is its accessible name (or [`Button::name`]); Enter and Space
+/// press it when focused.
 ///
 /// ```ignore
 /// if ui.add(Button::primary("Save")).clicked() { save(); }
@@ -43,12 +44,13 @@ pub struct Button<'a> {
     size: ButtonSize,
     icon: Option<PaintIcon<'a>>,
     min_width: f32,
+    name: Option<&'a str>,
 }
 
 impl<'a> Button<'a> {
     /// A [`Variant::Secondary`] button.
     pub fn new(text: &'a str) -> Self {
-        Self { text, variant: Variant::Secondary, size: ButtonSize::Medium, icon: None, min_width: 0.0 }
+        Self { text, variant: Variant::Secondary, size: ButtonSize::Medium, icon: None, min_width: 0.0, name: None }
     }
 
     /// A [`Variant::Primary`] button.
@@ -75,6 +77,13 @@ impl<'a> Button<'a> {
     /// At least this wide, the content centred (buttons side by side of one width).
     pub fn min_width(mut self, width: f32) -> Self {
         self.min_width = width;
+        self
+    }
+
+    /// What screen readers call it, when the text alone does not say it: an icon-only
+    /// button ("Refresh"), a short text that needs its object ("Copy" → "Copy the checklist").
+    pub fn name(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
         self
     }
 
@@ -111,7 +120,8 @@ impl Widget for Button<'_> {
         let galley = ui.painter().layout_no_wrap(self.text.to_owned(), kit.medium_font(-0.5), Color32::PLACEHOLDER);
         let (width, height, padding, icon_room) = self.metrics(&kit, galley.size().x);
         let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), self.text));
+        let name = self.name.unwrap_or(self.text);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
         if ui.is_rect_visible(rect) {
             let hovered = response.hovered() && ui.is_enabled();
             let pressed = response.is_pointer_button_down_on();
