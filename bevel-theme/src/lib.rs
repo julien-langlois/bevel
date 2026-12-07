@@ -317,11 +317,21 @@ impl Theme {
         egui::Frame::new().fill(self.palette.content)
     }
 
-    /// A frame for a card on the content area.
+    /// A frame for a card on the content area. Its outline is one point wide: at 125 % or
+    /// 150 % it smears over two pixel rows; [`Theme::card_frame_for`] keeps it one crisp pixel.
     pub fn card_frame(&self) -> egui::Frame {
+        self.card_frame_with(1.0)
+    }
+
+    /// [`Theme::card_frame`] with its outline one device pixel wide at `ctx`'s scale.
+    pub fn card_frame_for(&self, ctx: &egui::Context) -> egui::Frame {
+        self.card_frame_with(1.0 / ctx.pixels_per_point().max(f32::EPSILON))
+    }
+
+    fn card_frame_with(&self, stroke: f32) -> egui::Frame {
         egui::Frame::new()
             .fill(self.palette.panel)
-            .stroke(Stroke::new(1.0, self.palette.border_soft))
+            .stroke(Stroke::new(stroke, self.palette.border_soft))
             .corner_radius(CornerRadius::same(self.radii.large))
             .inner_margin(Margin::same(16))
     }
@@ -330,6 +340,20 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_frame_for_a_context_outlines_one_device_pixel() {
+        let theme = Theme::dark();
+        for ppp in [1.0, 1.25, 1.5, 2.0] {
+            let ctx = egui::Context::default();
+            ctx.set_pixels_per_point(ppp);
+            // The scale applies from the next frame.
+            ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+            let frame = theme.card_frame_for(&ctx);
+            assert!((frame.stroke.width * ppp - 1.0).abs() < 1e-4, "{ppp}: {}", frame.stroke.width);
+            assert_eq!(frame.fill, theme.card_frame().fill);
+        }
+    }
 
     /// WCAG relative luminance of an opaque color.
     fn luminance(c: Color32) -> f32 {
