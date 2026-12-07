@@ -134,7 +134,9 @@ impl<'a> Field<'a> {
             .align(egui::Align2::LEFT_CENTER);
         let mut response = ui.put(inner, edit);
         let hint = self.hint;
-        response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, hint));
+        // The role egui gives a password edit, kept: a screen reader says the input is protected.
+        let role = if self.password { Role::PasswordInput } else { Role::TextInput };
+        response.widget_info(|| WidgetInfo::labeled(role, true, hint));
         if let (true, Some(name)) = (show_clear, self.clear) {
             let button = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), Vec2::splat(18.0));
             let clear = ui.interact(button, id.with("clear"), Sense::click());

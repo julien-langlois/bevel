@@ -234,7 +234,7 @@ fn figures_and_structure_name_themselves() {
         Card::new().title("Attention").show(ui, |ui| ui.label("body"));
     });
     for label in
-        ["Blocked: 4", "Conflicts: 1", "DELIVERY FLOW", "Merged 3", "Ctrl+K: Search", "Pipeline passed", "Jane Doe", "MERGED", "12", "Author"]
+        ["Blocked: 4 (up +2)", "Conflicts: 1", "DELIVERY FLOW", "Merged 3", "Ctrl+K: Search", "Pipeline passed", "Jane Doe", "MERGED", "12", "Author"]
     {
         assert!(h.query_by_label(label).is_some(), "{label}");
     }
@@ -549,11 +549,11 @@ fn a_metric_row_reports_clicks_only_when_clickable() {
         let warning = Kit::get(ui.ctx()).tones.warning;
         ui.add(MetricRow::new("Conflicts", "0").dimmed(true).indent(12.0).icon(glyph::check).trend(Trend::UpBad, "1").trend_tone(warning));
     });
-    h.get_by_label("Blocked: 4 (2)").click();
+    h.get_by_label("Blocked: 4 (up 2)").click();
     h.run();
     assert_eq!(*h.state(), 1);
-    assert_eq!(h.get_by_label("Blocked: 4 (2)").accesskit_node().role(), egui::accesskit::Role::Button);
-    assert_eq!(h.get_by_label("Conflicts: 0 (1)").accesskit_node().role(), egui::accesskit::Role::Label);
+    assert_eq!(h.get_by_label("Blocked: 4 (up 2)").accesskit_node().role(), egui::accesskit::Role::Button);
+    assert_eq!(h.get_by_label("Conflicts: 0 (up 1)").accesskit_node().role(), egui::accesskit::Role::Label);
 }
 
 #[test]
@@ -667,4 +667,51 @@ fn widgets_keep_their_auto_traits() {
     auto::<Stat<'static>>();
     auto::<ChoiceChip<'static>>();
     auto::<LegendChip<'static>>();
+}
+
+#[test]
+fn a_trend_is_spoken_with_its_direction_or_the_apps_words() {
+    let h = harness((), |ui, ()| {
+        ui.add(MetricRow::new("Blocked", "4").trend(Trend::UpBad, "2"));
+        ui.add(MetricRow::new("Waiting", "3").trend(Trend::DownGood, "2"));
+        ui.add(MetricRow::new("Merged", "9").trend(Trend::Flat, "0").trend_name("same as last week"));
+        Stat::new("Lead time", "2d").trend(Trend::DownGood, "1d").show(ui);
+    });
+    assert!(h.query_by_label("Blocked: 4 (up 2)").is_some());
+    assert!(h.query_by_label("Waiting: 3 (down 2)").is_some());
+    assert!(h.query_by_label("Merged: 9 (same as last week)").is_some());
+    assert!(h.query_by_label("Lead time: 2d (down 1d)").is_some());
+}
+
+#[test]
+fn a_focused_clickable_metric_row_shows_the_focus_ring() {
+    let mut h = harness((), |ui, ()| {
+        ui.add(MetricRow::new("Blocked", "4").clickable(true));
+    });
+    let focus = Kit::get(&h.ctx).focus;
+    let rings = |h: &Harness<'_, ()>| h.output().shapes.iter().filter(|s| matches!(&s.shape, Shape::Rect(r) if r.stroke == focus)).count();
+    assert_eq!(rings(&h), 0);
+    h.get_by_label("Blocked: 4").focus();
+    h.run();
+    assert_eq!(rings(&h), 1);
+}
+
+#[test]
+fn a_password_field_reads_as_a_password_input() {
+    let h = harness((String::new(), String::new()), |ui, (token, name)| {
+        Field::new(token).hint("Token").password(true).show(ui);
+        Field::new(name).hint("Name").show(ui);
+    });
+    assert_eq!(h.get_by_label("Token").accesskit_node().role(), egui::accesskit::Role::PasswordInput);
+    assert_eq!(h.get_by_label("Name").accesskit_node().role(), egui::accesskit::Role::TextInput);
+}
+
+#[test]
+fn every_bar_fits_however_many_periods() {
+    for (width, n) in [(100.0, 31), (100.0, 1), (300.0, 12), (10.0, 52)] {
+        let (bar, gap) = stat::bar_layout(width, n);
+        assert!(bar >= gap && gap >= 0.0, "{width} {n}: {bar} {gap}");
+        assert!((bar * n as f32 + gap * (n as f32 - 1.0) - width).abs() < 0.01, "{width} {n}: {bar} {gap}");
+    }
+    assert_eq!(stat::bar_layout(300.0, 12).1, 4.0);
 }

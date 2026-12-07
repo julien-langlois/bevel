@@ -5,7 +5,7 @@ use egui::{Color32, CornerRadius, CursorIcon, Margin, Painter, Rangef, Rect, Res
 use std::panic::AssertUnwindSafe;
 
 use super::paint::Crisp as _;
-use super::{Kit, Tone, glyph};
+use super::{Kit, Tone, focus_ring_at, glyph};
 
 /// `Send` and `Sync` closures, asserted unwind-safe (called once, while drawing): the widget
 /// keeps the auto traits of its other fields.
@@ -35,6 +35,17 @@ impl Trend {
         }
     }
 
+    /// How a screen reader says the trend: its direction before its text ("up 2"), unless the
+    /// app named it.
+    fn spoken(self, text: &str, named: Option<&str>) -> String {
+        match (named, self.up()) {
+            (Some(name), _) => name.to_owned(),
+            (None, Some(true)) => format!("up {text}"),
+            (None, Some(false)) => format!("down {text}"),
+            (None, None) => text.to_owned(),
+        }
+    }
+
     fn tone(self, kit: &Kit) -> Tone {
         match self {
             Self::UpGood | Self::DownGood => kit.tones.success,
@@ -56,6 +67,7 @@ pub struct Stat<'a> {
     caption_color: Option<Color32>,
     value_color: Option<Color32>,
     trend: Option<(Trend, &'a str)>,
+    trend_name: Option<&'a str>,
     trend_tone: Option<Tone>,
     highlight: Option<Tone>,
     bars: Option<&'a [Option<f64>]>,
@@ -63,7 +75,18 @@ pub struct Stat<'a> {
 
 impl<'a> Stat<'a> {
     pub fn new(label: &'a str, value: &'a str) -> Self {
-        Self { label, value, caption: None, caption_color: None, value_color: None, trend: None, trend_tone: None, highlight: None, bars: None }
+        Self {
+            label,
+            value,
+            caption: None,
+            caption_color: None,
+            value_color: None,
+            trend: None,
+            trend_name: None,
+            trend_tone: None,
+            highlight: None,
+            bars: None,
+        }
     }
 
     pub fn caption(mut self, caption: &'a str) -> Self {
@@ -92,6 +115,13 @@ impl<'a> Stat<'a> {
     /// How the figure moved, with a short text ("+2 vs last week").
     pub fn trend(mut self, trend: Trend, text: &'a str) -> Self {
         self.trend = Some((trend, text));
+        self
+    }
+
+    /// How a screen reader says the trend, in the app's words ("2 more than last week"); "up
+    /// 2" or "down 2" otherwise.
+    pub fn trend_name(mut self, name: &'a str) -> Self {
+        self.trend_name = Some(name);
         self
     }
 
@@ -153,7 +183,10 @@ impl<'a> Stat<'a> {
                 }
             })
             .response;
-        let name = format!("{}: {}", self.label, self.value);
+        let name = match self.trend {
+            Some((trend, text)) => format!("{}: {} ({})", self.label, self.value, trend.spoken(text, self.trend_name)),
+            None => format!("{}: {}", self.label, self.value),
+        };
         response.widget_info(|| WidgetInfo::labeled(Role::Group, true, &name));
         response
     }
@@ -167,8 +200,7 @@ fn week_bars(ui: &mut Ui, kit: &Kit, bars: &[Option<f64>]) {
         return;
     }
     let max = bars.iter().flatten().fold(0.0_f64, |a, b| a.max(*b));
-    let gap = 4.0;
-    let width = ((rect.width() - gap * (n as f32 - 1.0)) / n as f32).max(1.0);
+    let (width, gap) = bar_layout(rect.width(), n);
     for (i, value) in bars.iter().enumerate() {
         let x = rect.left() + i as f32 * (width + gap);
         let color = if i + 1 == n { kit.accent } else { kit.accent.gamma_multiply(0.35) };
@@ -186,6 +218,14 @@ fn week_bars(ui: &mut Ui, kit: &Kit, bars: &[Option<f64>]) {
     }
 }
 
+/// The width of each of `n` bars and the gap between them, to fill `width`: a 4-point gap,
+/// narrowed so that bars stay at least as wide as gaps; every bar fits, however many.
+pub(super) fn bar_layout(width: f32, n: usize) -> (f32, f32) {
+    let n = n.max(1) as f32;
+    let gap = 4.0_f32.min(width / (2.0 * n - 1.0));
+    ((width - gap * (n - 1.0)) / n, gap)
+}
+
 /// A row naming a value: the name on the left, the value on the right, in its color
 /// ("Conflicts ……… 1"). Rows one under the other make a figure list. A
 /// [`MetricRow::clickable`] row highlights on hover and reports clicks (to list what it
@@ -195,6 +235,7 @@ pub struct MetricRow<'a> {
     value: &'a str,
     color: Option<Color32>,
     trend: Option<(Trend, &'a str)>,
+    trend_name: Option<&'a str>,
     trend_tone: Option<Tone>,
     indent: f32,
     clickable: bool,
@@ -204,7 +245,7 @@ pub struct MetricRow<'a> {
 
 impl<'a> MetricRow<'a> {
     pub fn new(label: &'a str, value: &'a str) -> Self {
-        Self { label, value, color: None, trend: None, trend_tone: None, indent: 0.0, clickable: false, dimmed: false, icon: None }
+        Self { label, value, color: None, trend: None, trend_name: None, trend_tone: None, indent: 0.0, clickable: false, dimmed: false, icon: None }
     }
 
     pub fn color(mut self, color: Color32) -> Self {
@@ -215,6 +256,13 @@ impl<'a> MetricRow<'a> {
     /// How the value moved, before it ("▲ 2"), in the trend's tone.
     pub fn trend(mut self, trend: Trend, text: &'a str) -> Self {
         self.trend = Some((trend, text));
+        self
+    }
+
+    /// How a screen reader says the trend, in the app's words ("2 more than last week"); "up
+    /// 2" or "down 2" otherwise.
+    pub fn trend_name(mut self, name: &'a str) -> Self {
+        self.trend_name = Some(name);
         self
     }
 
@@ -287,9 +335,12 @@ impl egui::Widget for MetricRow<'_> {
             }
         }
         let name = match self.trend {
-            Some((_, trend)) => format!("{}: {} ({trend})", self.label, self.value),
+            Some((trend, text)) => format!("{}: {} ({})", self.label, self.value, trend.spoken(text, self.trend_name)),
             None => format!("{}: {}", self.label, self.value),
         };
+        if self.clickable {
+            focus_ring_at(ui, &kit, response.has_focus(), rect.expand2(vec2(6.0, 0.0)), kit.radii.small);
+        }
         let role = if self.clickable { Role::Button } else { Role::Label };
         response.widget_info(|| WidgetInfo::labeled(role, ui.is_enabled(), &name));
         if self.clickable { response.on_hover_cursor(CursorIcon::PointingHand) } else { response }
