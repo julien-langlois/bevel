@@ -183,6 +183,7 @@ pub struct MetricRow<'a> {
     value: &'a str,
     color: Option<Color32>,
     trend: Option<(Trend, &'a str)>,
+    trend_tone: Option<Tone>,
     indent: f32,
     clickable: bool,
     dimmed: bool,
@@ -191,7 +192,7 @@ pub struct MetricRow<'a> {
 
 impl<'a> MetricRow<'a> {
     pub fn new(label: &'a str, value: &'a str) -> Self {
-        Self { label, value, color: None, trend: None, indent: 0.0, clickable: false, dimmed: false, icon: None }
+        Self { label, value, color: None, trend: None, trend_tone: None, indent: 0.0, clickable: false, dimmed: false, icon: None }
     }
 
     pub fn color(mut self, color: Color32) -> Self {
@@ -202,6 +203,13 @@ impl<'a> MetricRow<'a> {
     /// How the value moved, before it ("▲ 2"), in the trend's tone.
     pub fn trend(mut self, trend: Trend, text: &'a str) -> Self {
         self.trend = Some((trend, text));
+        self
+    }
+
+    /// The trend's tone instead of success or danger: a change to watch rather than an alarm
+    /// (the warning tone), or an app hue.
+    pub fn trend_tone(mut self, tone: impl Into<Tone>) -> Self {
+        self.trend_tone = Some(tone.into());
         self
     }
 
@@ -239,7 +247,7 @@ impl egui::Widget for MetricRow<'_> {
         let color = if self.dimmed { kit.text_muted } else { self.color.unwrap_or(kit.text) };
         let value = ui.painter().layout_no_wrap(self.value.to_owned(), kit.medium_font(0.0), color);
         let trend = self.trend.map(|(trend, text)| {
-            let tone = trend.tone(&kit);
+            let tone = self.trend_tone.unwrap_or_else(|| trend.tone(&kit));
             (trend, ui.painter().layout_no_wrap(text.to_owned(), kit.medium_font(-1.5), tone.fg), tone.fg)
         });
         let height = label.size().y.max(value.size().y) + 6.0;

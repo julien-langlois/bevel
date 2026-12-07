@@ -546,13 +546,14 @@ fn a_legend_chip_is_named_with_its_count_and_reports_clicks() {
 fn a_metric_row_reports_clicks_only_when_clickable() {
     let mut h = harness(0usize, |ui, clicks| {
         *clicks += usize::from(ui.add(MetricRow::new("Blocked", "4").clickable(true).trend(Trend::UpBad, "2")).clicked());
-        ui.add(MetricRow::new("Conflicts", "0").dimmed(true).indent(12.0).icon(glyph::check));
+        let warning = Kit::get(ui.ctx()).tones.warning;
+        ui.add(MetricRow::new("Conflicts", "0").dimmed(true).indent(12.0).icon(glyph::check).trend(Trend::UpBad, "1").trend_tone(warning));
     });
     h.get_by_label("Blocked: 4 (2)").click();
     h.run();
     assert_eq!(*h.state(), 1);
     assert_eq!(h.get_by_label("Blocked: 4 (2)").accesskit_node().role(), egui::accesskit::Role::Button);
-    assert_eq!(h.get_by_label("Conflicts: 0").accesskit_node().role(), egui::accesskit::Role::Label);
+    assert_eq!(h.get_by_label("Conflicts: 0 (1)").accesskit_node().role(), egui::accesskit::Role::Label);
 }
 
 #[test]
