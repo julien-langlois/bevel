@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.2] - 2026-12-07
+
+### 🚀 Features
+
+- **widgets**: A callout can hold its action at its right, on the message's line
+- **widgets**: A figure tile's trend can take any tone too
+- **widgets**: A metric row's trend can take any tone, for a change to watch rather than an alarm
+- **theme**: Theme::card_frame_for(ctx) draws a card's outline one device pixel wide
+- **widgets**: The kit gains choice and legend chips, badge marks, richer figures and messages, and crisp card outlines
+
+### 🐛 Bug Fixes
+
+- **widgets**: Password fields, trends and clickable metric rows speak and show focus right, and period bars always fit
+- **widgets**: Badges, callouts, empty states and metric rows stay Send, Sync and unwind-safe
+
+### 📚 Documentation
+
+- The kit guide and its screenshots show the new chips, badge marks, figures and messages
+
+### 🧪 Tests
+
+- **widgets**: The rendering tests draw on one shared GPU device, so software Vulkan no longer crashes them on CI
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.1...v0.1.2
+
 ## [0.1.1] - 2026-12-07
 
 ### 🚀 Features
