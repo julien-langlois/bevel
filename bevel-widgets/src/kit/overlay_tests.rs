@@ -224,3 +224,42 @@ fn overlay_controls_keep_their_auto_traits() {
     shared::<Dialog<'static>>();
     shared::<Toast<'static>>();
 }
+
+#[test]
+fn an_open_menu_focuses_its_first_item_and_moves_with_the_arrows() {
+    let mut h = harness(Vec::<&'static str>::new(), |ui, picked| {
+        let button = ui.add(Button::new("Snooze"));
+        Menu::new(&button).show(|ui| {
+            for item in ["For 1 hour", "Until Monday"] {
+                if ui.add(MenuItem::new(item)).clicked() {
+                    picked.push(item);
+                }
+            }
+        });
+    });
+    h.get_by_label("Snooze").click();
+    h.run();
+    assert!(h.get_by_label("For 1 hour").is_focused(), "the first item takes the focus");
+    h.key_press(Key::ArrowDown);
+    h.run();
+    assert!(h.get_by_label("Until Monday").is_focused());
+    h.key_press(Key::Enter);
+    h.run();
+    h.run();
+    assert_eq!(*h.state(), vec!["Until Monday"]);
+}
+
+#[test]
+fn a_popover_closes_on_escape() {
+    let mut h = harness((), |ui, _| {
+        let button = ui.add(Button::new("Due date"));
+        Popover::new(&button).show(|ui| ui.label("December 2026"));
+    });
+    h.get_by_label("Due date").click();
+    h.run();
+    assert!(h.query_by_label("December 2026").is_some());
+    h.key_press(Key::Escape);
+    h.run();
+    h.run();
+    assert!(h.query_by_label("December 2026").is_none());
+}
