@@ -4,9 +4,10 @@
 
 use bevel_theme::{Mode, Theme};
 use bevel_widgets::kit::{
-    Avatar, Badge, Button, ButtonSize, Callout, Card, Checkbox, ChoiceChip, Counter, Divider, EmptyState, Field, FilterChip, FormField, KeyValues,
-    Kit, LegendChip, LegendItem, MetricRow, NumberField, ProgressBar, RadioGroup, SectionHeader, Segmented, Select, Shortcut, Spinner, StackedBar,
-    Stat, Status, StatusDot, Switch, TextArea, Trend, Variant, glyph,
+    Avatar, Badge, Button, ButtonSize, Callout, Card, Checkbox, ChoiceChip, Collapsible, CommandBox, Counter, Dialog, Divider, EmptyState, Field,
+    FilterChip, FormField, KeyValues, Kit, LegendChip, LegendItem, Link, ListRow, Menu, MenuItem, MenuSeparator, MetricRow, NumberField, ProgressBar,
+    RadioGroup, RemovableChip, SectionHeader, Segmented, Select, Shortcut, Spinner, StackedBar, Stat, Status, StatusDot, Switch, Tabs, TextArea,
+    Toast, Trend, Variant, Well, glyph,
 };
 use egui::{Margin, RichText, Ui, vec2};
 
@@ -22,11 +23,14 @@ pub enum Section {
     Structure,
     Fields,
     Forms,
+    Navigation,
+    Overlays,
+    Dialog,
     Dashboard,
 }
 
 impl Section {
-    pub const ALL: [Section; 10] = [
+    pub const ALL: [Section; 13] = [
         Section::Buttons,
         Section::Choices,
         Section::Badges,
@@ -36,6 +40,9 @@ impl Section {
         Section::Structure,
         Section::Fields,
         Section::Forms,
+        Section::Navigation,
+        Section::Overlays,
+        Section::Dialog,
         Section::Dashboard,
     ];
 
@@ -51,6 +58,9 @@ impl Section {
             Section::Structure => ("structure", "Cards, headers, dividers, key/values, keycaps"),
             Section::Fields => ("fields", "Text fields"),
             Section::Forms => ("forms", "Forms: check boxes, radio groups, selects, text areas, number fields"),
+            Section::Navigation => ("navigation", "Tabs, list rows, sections that fold, links, removable chips"),
+            Section::Overlays => ("overlays", "Wells, commands to copy, menus and toasts"),
+            Section::Dialog => ("dialog", "A dialog"),
             Section::Dashboard => ("dashboard", "Put together: a dashboard"),
         }
     }
@@ -85,6 +95,11 @@ pub struct KitSheet {
     name: String,
     comment: String,
     minutes: f64,
+    tab: usize,
+    pill: usize,
+    row: usize,
+    filters: Vec<&'static str>,
+    menu_opened: bool,
 }
 
 impl KitSheet {
@@ -116,6 +131,11 @@ impl KitSheet {
             name: String::new(),
             comment: "Reviewed the migration, rebased on main and fixed the flaky pipeline test.".to_owned(),
             minutes: 15.0,
+            tab: 1,
+            pill: 0,
+            row: 1,
+            filters: vec!["label: backend", "waiting on me", "author: Marina"],
+            menu_opened: false,
         }
     }
 
@@ -164,6 +184,9 @@ impl KitSheet {
             Section::Structure => structure(ui, &kit),
             Section::Fields => self.fields(ui),
             Section::Forms => self.forms(ui),
+            Section::Navigation => self.navigation(ui, &kit),
+            Section::Overlays => self.overlays(ui, &kit),
+            Section::Dialog => dialog(ui),
             Section::Dashboard => self.dashboard(ui, &kit),
         }
     }
@@ -273,6 +296,104 @@ impl KitSheet {
                 .show(ui, |ui| TextArea::new(&mut self.comment).rows(3).char_limit(255).id_salt("comment").show(ui));
             FormField::new("Refresh every")
                 .show(ui, |ui| NumberField::new(&mut self.minutes).range(1.0..=120.0).unit("minutes").id_salt("minutes").show(ui));
+        });
+    }
+
+    fn navigation(&mut self, ui: &mut Ui, kit: &Kit) {
+        ui.add(
+            Tabs::new(&mut self.tab, &["Overview", "Changes", "Pipelines", "Discussion"])
+                .counts(&[None, Some(12), None, Some(3)])
+                .name("Merge request"),
+        );
+        ui.add_space(4.0);
+        ui.columns(2, |cols| {
+            let ui = &mut cols[0];
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for (i, (name, count)) in
+                [("All", "46"), ("Waiting on me", "4"), ("Waiting on others", "12"), ("To promote", "6")].into_iter().enumerate()
+            {
+                let row = ListRow::new(name).trailing(count).selected(self.row == i).leading(move |p, r, c| glyph::dot(p, r, 6.0, c));
+                if ui.add(row).clicked() {
+                    self.row = i;
+                }
+            }
+            ui.add(ListRow::new("!200 feat(api): GraphQL endpoint for shipments").detail("Marina Graphetti · 21 min ago").keycap("Enter"));
+            ui.add_space(10.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                let mut gone = None;
+                for (i, filter) in self.filters.iter().enumerate() {
+                    let tone = if i == 1 { kit.tones.warning } else { kit.tones.info };
+                    if RemovableChip::new(filter).tone(tone).show(ui).removed {
+                        gone = Some(i);
+                    }
+                }
+                if let Some(i) = gone {
+                    self.filters.remove(i);
+                }
+            });
+
+            let ui = &mut cols[1];
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.add(Tabs::new(&mut self.pill, &["Review", "Changes", "Branches", "Ticket", "Pipelines", "Description"]).pills(3).name("Inspector"));
+            ui.add_space(6.0);
+            Collapsible::new("PEOPLE").summary("3").show(ui, |ui| {
+                KeyValues::new().show(ui, |rows| {
+                    rows.row("Author", |ui| {
+                        ui.label("Renovate Bot");
+                    });
+                    rows.row("Reviewers", |ui| {
+                        ui.label("None");
+                    });
+                });
+            });
+            Collapsible::new("PLANNING").summary("v2.4.0 · Fri 18/12").default_open(false).show(ui, |ui| ui.label("v2.4.0"));
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                ui.add(Link::new("Show in the table"));
+                ui.add(Link::new("Open in GitLab").icon(glyph::external));
+            });
+        });
+    }
+
+    fn overlays(&mut self, ui: &mut Ui, kit: &Kit) {
+        ui.columns(2, |cols| {
+            let ui = &mut cols[0];
+            let button = ui.add(Button::new("Snooze").size(ButtonSize::Small));
+            let id = egui::Id::NULL.with("kit-sheet-menu");
+            if !self.menu_opened {
+                egui::Popup::open_id(ui.ctx(), id);
+                self.menu_opened = true;
+            }
+            Menu::new(&button).id(id).width(230.0).show(|ui| {
+                ui.add(MenuItem::new("For 1 hour").keycap("1"));
+                ui.add(MenuItem::new("Until tomorrow 09:00").keycap("2"));
+                ui.add(MenuItem::new("Until Monday").keycap("3"));
+                ui.add(MenuSeparator);
+                ui.add(MenuItem::new("Pick a date…").icon(glyph::clock));
+                ui.add(MenuItem::new("Stop tracking").icon(glyph::close).danger());
+            });
+            ui.add_space(250.0);
+
+            let ui = &mut cols[1];
+            ui.spacing_mut().item_spacing.y = 12.0;
+            Well::new().show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("#4271").monospace().color(kit.accent));
+                    ui.add(Badge::new("IN PROGRESS", kit.tones.success).strong());
+                });
+                ui.label(RichText::new("Expose shipments over GraphQL for the partners").font(kit.medium_font(0.0)).color(kit.text));
+                ui.label(RichText::new("16h 45m / 24h · 80 %").font(kit.font(-1.5)).color(kit.text_muted));
+            });
+            ui.add(CommandBox::new("git cherry-pick -x a23fed53ec9dbf3e4aad09365ea823affc726e4d"));
+            Toast::new("Pipeline passed on !200")
+                .status(Status::Success)
+                .detail("feat(api): GraphQL endpoint")
+                .action("Open")
+                .width(ui.available_width())
+                .show(ui);
         });
     }
 
@@ -441,4 +562,20 @@ fn structure(ui: &mut Ui, kit: &Kit) {
     Card::new().tone(kit.tones.warning).show(ui, |ui| {
         ui.label(RichText::new("A card in a tone: the one item that needs attention.").color(kit.text));
     });
+}
+
+/// A dialog over the section: the section keeps its height, the dialog sits in its middle.
+fn dialog(ui: &mut Ui) {
+    ui.add_space(300.0);
+    let mut duration = String::new();
+    Dialog::new("kit-sheet-dialog", "Log time").subtitle("#4271 — Expose shipments over GraphQL").icon(glyph::clock).hint("Esc", "to cancel").show(
+        ui.ctx(),
+        |ui| {
+            FormField::new("Duration").show(ui, |ui| Field::new(&mut duration).hint("1h30, 45m, 1.5").id_salt("dialog-duration").show(ui));
+        },
+        |ui| {
+            ui.add(Button::primary("Log time"));
+            ui.add(Button::new("Cancel"));
+        },
+    );
 }

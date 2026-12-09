@@ -50,6 +50,17 @@ the controls derive one from egui's visuals (`Kit::from_visuals`).
 | `Select` | A drop-down list drawn like a field, the chosen option ticked; a placeholder; in error |
 | `NumberField` | A number with − and + buttons and a unit, within a range, in steps, with the region's own format |
 | `FormField` | What goes around a form control: its label (and an "optional" tag), its help or its error, an aside |
+| `Tabs` | The views of a page as underlined tabs with optional counts, or of a narrow panel as a grid of pills; the arrow keys move them |
+| `ListRow` | A row of a list that can be picked: a sign, its text and a muted line under it, a count or a keycap at the right; selected, indented |
+| `Collapsible` | A section that folds under a heading in small capitals, a summary kept at its right; the open state in egui's memory or the app's |
+| `Link` | Text in the accent that reads as a link, with an optional sign after it |
+| `RemovableChip` | Something applied (a filter, a label) as a chip with a cross: a click or Backspace takes it away |
+| `Well` | A sunken box inside a panel or a card, one step down from the surface |
+| `CommandBox` | A command or value to copy, on one line in monospace; copies whole on a click and says so for a moment |
+| `Menu`, `MenuItem`, `MenuSeparator` | Actions opened from a button: items with a sign and a key, a danger item, groups; the arrows move through them |
+| `Popover` | Anything opened from a button over the page (a calendar, a preview), closed by a click outside or Escape |
+| `Dialog` | A window that waits for an answer: a heading with a sign, a title and a subtitle, the body, a footer with a key hint and the buttons |
+| `Toast` | A short note that something happened, in its status's tone, with an action link and a dismiss button |
 
 ![Buttons](images/kit/buttons-dark.png)
 ![Choices](images/kit/choices-dark.png)
@@ -58,6 +69,9 @@ the controls derive one from egui's visuals (`Kit::from_visuals`).
 ![Messages](images/kit/messages-dark.png)
 ![Structure](images/kit/structure-light.png)
 ![Forms](images/kit/forms-dark.png)
+![Navigation](images/kit/navigation-dark.png)
+![Overlays](images/kit/overlays-light.png)
+![A dialog](images/kit/dialog-dark.png)
 ![A dashboard from the kit](images/kit/dashboard-dark.png)
 
 ## Forms
@@ -119,6 +133,49 @@ ui.add(RadioGroup::new(&mut intake, &["Every new MR", "Only those I add"])
       .show(ui);
   ```
 
+## Navigation and overlays
+
+```rust,ignore
+use bevel_widgets::kit::{Collapsible, CommandBox, Dialog, Link, ListRow, Menu, MenuItem, MenuSeparator, RemovableChip, Tabs, Toast};
+
+ui.add(Tabs::new(&mut view, &["Overview", "Changes", "Pipelines"]).counts(&[None, Some(12), None]).name("Merge request"));
+ui.add(Tabs::new(&mut panel, &["Review", "Changes", "Ticket", "Pipelines"]).pills(2).name("Inspector"));
+
+if ui.add(ListRow::new("Waiting on me").trailing("4").selected(current == 1)).clicked() { current = 1; }
+
+Collapsible::new("PEOPLE").summary("3").show(ui, |ui| { /* rows */ });
+
+if RemovableChip::new("label: backend").show(ui).removed { filters.remove(i); }
+if ui.add(Link::new("Show in the table")).clicked() { /* … */ }
+ui.add(CommandBox::new("git cherry-pick -x a23fed5"));
+
+let snooze = ui.add(Button::new("Snooze"));
+Menu::new(&snooze).show(|ui| {
+    if ui.add(MenuItem::new("For 1 hour").keycap("1")).clicked() { /* … */ }
+    ui.add(MenuSeparator);
+    if ui.add(MenuItem::new("Stop tracking").danger()).clicked() { /* … */ }
+});
+
+if open {
+    let shown = Dialog::new("log-time", "Log time").subtitle("#4271").hint("Esc", "to cancel").show(
+        ctx,
+        |ui| { /* fields */ },
+        |ui| ui.add(Button::primary("Log time")).clicked(), // the footer lays buttons right to left
+    );
+    if shown.close || shown.footer { open = false; }
+}
+```
+
+- **Dialogs** are the app's to open and close: it calls `show` each frame while one is open
+  and closes it when the response says so (the close button, Escape, a click on the dimmed
+  page) or when a footer button does. egui's modal blocks the page behind it.
+- **Menus and popovers** open on a click on their anchor and close on a click outside or
+  Escape; a menu also closes on a pick, and its first item takes the focus when it opens.
+- **Toasts** are drawn one at a time; the stack, its corner and how long each stays are the
+  app's.
+- **Wells** sit in what is already a surface (a side panel, a card); a `Card` sits on the
+  content area.
+
 ## Crisp at every scale
 
 egui rounds rectangles, text and straight segments to pixels, but a "1-point" line at 125 %
@@ -133,16 +190,22 @@ current scale (`Card::frame(&kit)` and `Theme::card_frame()` keep a one-point ou
 ## Keyboard and screen readers
 
 Every interactive control takes focus with Tab, shows the kit's focus ring, and activates with
-Enter or Space; `Segmented` and `RadioGroup` also move with the arrows, a closed `Select` and a
-`NumberField` step with the up and down ones. Each reports a role and a name to AccessKit (a
+Enter or Space; `Segmented`, `RadioGroup` and `Tabs` also move with the arrows, a closed `Select`
+and a `NumberField` step with the up and down ones, the items of an open `Menu` take the focus in
+turn with them, and a focused `RemovableChip` goes on Backspace or Delete. Each reports a role and a name to AccessKit (a
 switch as a switch with its state, a check box as checked, unchecked or mixed, a segmented
 control or a radio group as a radio group, a select as a combo box with its value, a number
-field as a spin button with its bounds, a callout as an alert), so tests find them by label:
+field as a spin button with its bounds, a callout as an alert, tabs as a tab list, a list row as
+an option, a fold as expanded or collapsed, a link as a link, a menu as a menu, a dialog by its
+title, a toast as a polite status), so tests find them by label:
 `harness.get_by_label("Hide zeros")`. Inside a `FormField`, the label is the control's name.
 
 ## Text and languages
 
 The controls draw the text they are given and never translate it: labels, the dismiss and
 clear buttons' names (`dismissible_named`, `clear_button`), a number field's button names
-(`button_names`) and a form field's "optional" tag come from the app. A section
+(`button_names`), a form field's "optional" tag, a dialog's close button (`close_name`), a
+toast's dismiss button (`dismiss_name`), a removable chip's name (`remove_name`) and a command
+box's name and "Copied" (`copy_name`, `copied_text`) come from the app; English ones stand in
+when it gives none. A section
 header's capitals are the app's choice too, since case is a matter of the language.
