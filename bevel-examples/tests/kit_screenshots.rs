@@ -58,7 +58,10 @@ fn kit_screenshots() {
         for section in Section::ALL {
             let mut h = harness(mode, section, 2.0);
             h.run();
-            h.fit_contents();
+            // The height the section took in a normal frame: `fit_contents` measures egui's
+            // sizing pass, where wrapped text (a form's help, a text area) lies on one line.
+            let height = h.state().height;
+            h.set_size(egui::vec2(WIDTH + 40.0, height));
             h.run();
             let image = h.render().expect("render (needs a GPU adapter or a software Vulkan driver)");
             image.save(dir.join(format!("{}-{suffix}.png", section.name().0))).expect("save the screenshot");

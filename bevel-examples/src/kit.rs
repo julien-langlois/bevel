@@ -59,6 +59,8 @@ impl Section {
 /// The sheet's state: what the controls change.
 pub struct KitSheet {
     pub mode: Mode,
+    /// The height the last section drawn by [`KitSheet::section_panel`] took, in points.
+    pub height: f32,
     applied: Option<Mode>,
     hide_zeros: bool,
     notify: bool,
@@ -89,6 +91,7 @@ impl KitSheet {
     pub fn new(mode: Mode) -> Self {
         Self {
             mode,
+            height: 0.0,
             applied: None,
             hide_zeros: true,
             notify: false,
@@ -141,10 +144,11 @@ impl KitSheet {
     pub fn section_panel(&mut self, ui: &mut Ui, section: Section, width: f32) {
         self.apply(ui.ctx());
         let theme = Theme::get(ui.ctx());
-        theme.content_frame().inner_margin(Margin::same(20)).show(ui, |ui| {
+        let frame = theme.content_frame().inner_margin(Margin::same(20)).show(ui, |ui| {
             ui.set_width(width);
             self.section(ui, section);
         });
+        self.height = frame.response.rect.height();
     }
 
     fn section(&mut self, ui: &mut Ui, section: Section) {
