@@ -10,7 +10,7 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
-description = "Reusable egui controls: a ready-to-use kit of everyday controls, icon buttons, tabs, panes, splits and resize handles, docking, a multilingual UI font stack and localized number fields."
+description = "Reusable egui controls: a ready-to-use kit of everyday and form controls, icon buttons, tabs, panes, splits and resize handles, docking, a multilingual UI font stack and localized number fields."
 
 [lints]
 workspace = true

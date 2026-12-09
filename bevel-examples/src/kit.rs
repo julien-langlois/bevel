@@ -4,9 +4,9 @@
 
 use bevel_theme::{Mode, Theme};
 use bevel_widgets::kit::{
-    Avatar, Badge, Button, ButtonSize, Callout, Card, ChoiceChip, Counter, Divider, EmptyState, Field, FilterChip, KeyValues, Kit, LegendChip,
-    LegendItem, MetricRow, ProgressBar, SectionHeader, Segmented, Shortcut, Spinner, StackedBar, Stat, Status, StatusDot, Switch, Trend, Variant,
-    glyph,
+    Avatar, Badge, Button, ButtonSize, Callout, Card, Checkbox, ChoiceChip, Counter, Divider, EmptyState, Field, FilterChip, FormField, KeyValues,
+    Kit, LegendChip, LegendItem, MetricRow, NumberField, ProgressBar, RadioGroup, SectionHeader, Segmented, Select, Shortcut, Spinner, StackedBar,
+    Stat, Status, StatusDot, Switch, TextArea, Trend, Variant, glyph,
 };
 use egui::{Margin, RichText, Ui, vec2};
 
@@ -21,11 +21,12 @@ pub enum Section {
     Messages,
     Structure,
     Fields,
+    Forms,
     Dashboard,
 }
 
 impl Section {
-    pub const ALL: [Section; 9] = [
+    pub const ALL: [Section; 10] = [
         Section::Buttons,
         Section::Choices,
         Section::Badges,
@@ -34,6 +35,7 @@ impl Section {
         Section::Messages,
         Section::Structure,
         Section::Fields,
+        Section::Forms,
         Section::Dashboard,
     ];
 
@@ -48,6 +50,7 @@ impl Section {
             Section::Messages => ("messages", "Callouts and empty state"),
             Section::Structure => ("structure", "Cards, headers, dividers, key/values, keycaps"),
             Section::Fields => ("fields", "Text fields"),
+            Section::Forms => ("forms", "Forms: check boxes, radio groups, selects, text areas, number fields"),
             Section::Dashboard => ("dashboard", "Put together: a dashboard"),
         }
     }
@@ -70,6 +73,16 @@ pub struct KitSheet {
     banner: bool,
     persona: usize,
     token: String,
+    forget_token: bool,
+    forget_key: bool,
+    all_projects: bool,
+    theme_choice: usize,
+    intake: usize,
+    activity: usize,
+    branches: String,
+    name: String,
+    comment: String,
+    minutes: f64,
 }
 
 impl KitSheet {
@@ -90,6 +103,16 @@ impl KitSheet {
             banner: true,
             persona: 0,
             token: "glpat-example".to_owned(),
+            forget_token: true,
+            forget_key: false,
+            all_projects: false,
+            theme_choice: 0,
+            intake: 0,
+            activity: 1,
+            branches: "main, release 1.2".to_owned(),
+            name: String::new(),
+            comment: "Reviewed the migration, rebased on main and fixed the flaky pipeline test.".to_owned(),
+            minutes: 15.0,
         }
     }
 
@@ -136,6 +159,7 @@ impl KitSheet {
             Section::Messages => self.messages(ui),
             Section::Structure => structure(ui, &kit),
             Section::Fields => self.fields(ui),
+            Section::Forms => self.forms(ui),
             Section::Dashboard => self.dashboard(ui, &kit),
         }
     }
@@ -202,6 +226,50 @@ impl KitSheet {
         Field::new(&mut self.filter).hint("Filter").search_icon().width(320.0).active(true).id_salt("filter").show(ui);
         Field::new(&mut self.empty).hint("Branch name").width(320.0).id_salt("plain").show(ui);
         Field::new(&mut self.token).hint("Access token").password(true).mono().error(true).width(320.0).id_salt("token").show(ui);
+    }
+
+    fn forms(&mut self, ui: &mut Ui) {
+        ui.columns(2, |cols| {
+            let ui = &mut cols[0];
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.add(
+                Checkbox::new(&mut self.forget_token, "Also delete the GitLab token").detail("https://gitlab.example.com · no other project uses it"),
+            );
+            ui.add(Checkbox::new(&mut self.forget_key, "Also delete the ticket tracker's key"));
+            ui.add(Checkbox::new(&mut self.all_projects, "All projects").indeterminate(true));
+            ui.add_enabled(false, Checkbox::new(&mut self.forget_key, "Unavailable"));
+            ui.add_space(12.0);
+            ui.add(RadioGroup::new(&mut self.theme_choice, &["Follow the system", "Light", "Dark"]).name("Theme").id_salt("theme"));
+            ui.add_space(12.0);
+            ui.add(
+                RadioGroup::new(&mut self.intake, &["Every new MR of the project", "Only those I add"])
+                    .details(&["Tracked as soon as it is opened.", "By number, link or the palette."])
+                    .cards()
+                    .name("How merge requests come in")
+                    .id_salt("intake"),
+            );
+
+            let ui = &mut cols[1];
+            ui.spacing_mut().item_spacing.y = 14.0;
+            FormField::new("Name")
+                .optional("optional")
+                .help("Shown in the tab")
+                .show(ui, |ui| Field::new(&mut self.name).hint("GitLab's name").id_salt("name").show(ui));
+            let wrong = self.branches.contains(" 1");
+            FormField::new("Tracked branches")
+                .error(wrong.then_some("Branch names have no spaces; separate them with commas."))
+                .help("Comma-separated, in the table's order")
+                .show(ui, |ui| Field::new(&mut self.branches).mono().error(wrong).id_salt("branches").show(ui));
+            FormField::new("Activity")
+                .show(ui, |ui| Select::new(&mut self.activity, &["Design", "Development", "Review", "Support"]).id_salt("activity").show(ui));
+            let count = format!("{} / 255", self.comment.chars().count());
+            FormField::new("Comment")
+                .help("Sent with the time entry")
+                .aside(&count)
+                .show(ui, |ui| TextArea::new(&mut self.comment).rows(3).char_limit(255).id_salt("comment").show(ui));
+            FormField::new("Refresh every")
+                .show(ui, |ui| NumberField::new(&mut self.minutes).range(1.0..=120.0).unit("minutes").id_salt("minutes").show(ui));
+        });
     }
 
     fn dashboard(&mut self, ui: &mut Ui, kit: &Kit) {
