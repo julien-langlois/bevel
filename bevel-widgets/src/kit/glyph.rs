@@ -125,3 +125,20 @@ pub fn plus(painter: &Painter, rect: Rect, color: Color32) {
     painter.line_segment([at(rect, 0.22, 0.5), at(rect, 0.78, 0.5)], s);
     painter.line_segment([at(rect, 0.5, 0.22), at(rect, 0.5, 0.78)], s);
 }
+
+/// Two overlapping rounded squares: copy.
+pub fn copy(painter: &Painter, rect: Rect, color: Color32) {
+    let s = stroke(rect, color);
+    let front = Rect::from_min_max(at(rect, 0.36, 0.36), at(rect, 0.92, 0.92));
+    painter.rect_stroke(front, egui::CornerRadius::same(2), s, egui::StrokeKind::Middle);
+    // The square behind shows only where the front one leaves it: its top and left edges.
+    painter.add(Shape::line(vec![at(rect, 0.08, 0.64), at(rect, 0.08, 0.08), at(rect, 0.64, 0.08)], s));
+}
+
+/// An arrow leaving a box: opens elsewhere (another app, the browser).
+pub fn external(painter: &Painter, rect: Rect, color: Color32) {
+    let s = stroke(rect, color);
+    painter.add(Shape::line(vec![at(rect, 0.58, 0.14), at(rect, 0.86, 0.14), at(rect, 0.86, 0.42)], s));
+    painter.line_segment([at(rect, 0.86, 0.14), at(rect, 0.46, 0.54)], s);
+    painter.add(Shape::line(vec![at(rect, 0.72, 0.6), at(rect, 0.72, 0.86), at(rect, 0.14, 0.86), at(rect, 0.14, 0.28), at(rect, 0.4, 0.28)], s));
+}
