@@ -340,3 +340,17 @@ fn what_follows_a_radio_group_is_laid_out_below_it() {
     let (_, group, next) = *h.state();
     assert!(next.top() >= group.bottom(), "{next:?} overlaps {group:?}");
 }
+
+#[test]
+fn a_selects_open_list_is_a_list_box_holding_its_options() {
+    let mut h = harness(0usize, |ui, chosen| {
+        Select::new(chosen, &["Design", "Development"]).name("Activity").show(ui);
+    });
+    h.get_by_label("Activity").click();
+    h.run();
+    let mut node = h.get_by_label("Development").accesskit_node().parent();
+    while let Some(n) = node.as_ref().filter(|n| n.role() != AkRole::ListBox) {
+        node = n.parent();
+    }
+    assert!(node.is_some(), "the options sit in a list box");
+}

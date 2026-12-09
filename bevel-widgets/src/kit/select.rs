@@ -165,6 +165,10 @@ impl<'a> Select<'a> {
                 }
             });
         });
+        if Popup::is_id_open(ui.ctx(), popup_id) {
+            // The open list is a list box to screen readers, as egui's own combo box's is.
+            ui.ctx().accesskit_node_builder(popup_id, |node| node.set_role(Role::ListBox));
+        }
         // Closed by a pick or Escape: the field gets the focus back. A click outside keeps the
         // focus where it went.
         if open && !Popup::is_id_open(ui.ctx(), popup_id) && (picked || escape) {
