@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.3] - 2026-12-09
+
+### 🚀 Features
+
+- **widgets**: The kit gains form controls: check boxes, radio groups, drop-down lists, text areas, number fields and the frame that labels them
+
+### 🐛 Bug Fixes
+
+- **widgets**: A segmented control's segments and a select's options belong to their group for screen readers
+- **widgets**: Number fields keep what is typed, radio options belong to their group, and a select leaves the focus where a click put it
+- **deps**: Serde 1.0.230 replaces the yanked 1.0.229 in the lockfile
+
+### 📚 Documentation
+
+- The kit guide's screenshots keep their bottom margin
+
+### ⚙️ Miscellaneous
+
+- **deps**: Bump the actions group with 2 updates
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.2...v0.1.3
+
 ## [0.1.2] - 2026-12-07
 
 ### 🚀 Features
