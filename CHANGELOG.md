@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.4] - 2026-12-09
+
+### 🚀 Features
+
+- **widgets**: The kit gains tabs, list rows, folding sections, links, removable chips, wells, commands to copy, menus, popovers, dialogs and toasts
+
+### 🐛 Bug Fixes
+
+- **widgets**: A menu grows to its widest item and gives the focus back after a pick, and tabs have a name of their own
+
+### 📚 Documentation
+
+- The kit guide shows navigation, overlays and a dialog
+
+### 🧪 Tests
+
+- **widgets**: An open menu moves with the arrows and a popover closes on Escape
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.3...v0.1.4
+
 ## [0.1.3] - 2026-12-09
 
 ### 🚀 Features
