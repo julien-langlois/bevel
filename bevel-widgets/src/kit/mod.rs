@@ -1,7 +1,8 @@
 //! A ready-to-use set of everyday controls drawn from one set of design roles: buttons, a
 //! switch, a segmented control, chips and badges, status dots, avatars, progress bars, figure
 //! tiles, callouts, section headers, dividers, key/value rows, keycaps, an empty state, cards,
-//! choice and legend chips, and a text field.
+//! choice and legend chips, and the controls of a form: text fields of one or several lines, check
+//! boxes, radio groups, drop-down lists, number fields, and the frame that labels each one.
 //!
 //! Every control reads its colors, radii and sizes from a [`Kit`]: the app installs one once
 //! ([`Kit::install`], or `bevel_theme::Theme::apply`, which derives it from the theme's tokens)
@@ -25,26 +26,38 @@ use egui::{Color32, Context, FontFamily, FontId, Id, Stroke, Visuals};
 mod bars;
 mod button;
 mod callout;
+mod checkbox;
 mod chips;
 mod field;
+mod form_field;
 pub mod glyph;
+mod number_field;
 pub mod paint;
+mod radio;
 mod segmented;
+mod select;
 mod stat;
 mod status;
 mod structure;
 mod switch;
+mod text_area;
 
 pub use bars::{ProgressBar, StackedBar};
 pub use button::{Button, ButtonSize, Variant};
 pub use callout::{Callout, CalloutResponse, EmptyState};
+pub use checkbox::Checkbox;
 pub use chips::{Badge, ChoiceChip, Counter, FilterChip, LegendChip};
 pub use field::Field;
+pub use form_field::FormField;
+pub use number_field::NumberField;
+pub use radio::RadioGroup;
 pub use segmented::Segmented;
+pub use select::Select;
 pub use stat::{MetricRow, Stat, Trend};
 pub use status::{Avatar, LegendItem, Spinner, StatusDot};
 pub use structure::{Card, Divider, KeyValueRows, KeyValues, Keycap, SectionHeader, Shortcut};
 pub use switch::Switch;
+pub use text_area::TextArea;
 
 /// A status color as a pair: a tinted background and a foreground readable on it (and on the
 /// surfaces around it).
@@ -271,5 +284,7 @@ pub(crate) fn focus_ring_at(ui: &egui::Ui, kit: &Kit, focused: bool, rect: egui:
     }
 }
 
+#[cfg(test)]
+mod form_tests;
 #[cfg(test)]
 mod tests;

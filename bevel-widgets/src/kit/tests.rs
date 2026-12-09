@@ -715,3 +715,18 @@ fn every_bar_fits_however_many_periods() {
     }
     assert_eq!(stat::bar_layout(300.0, 12).1, 4.0);
 }
+
+#[test]
+fn segments_are_children_of_their_group_and_what_follows_sits_below() {
+    let h = harness((0usize, Rect::NOTHING, Rect::NOTHING), |ui, (chosen, group, next)| {
+        *group = ui.add(Segmented::new(chosen, &["4 weeks", "Quarter"])).rect;
+        *next = ui.label("After").rect;
+    });
+    let mut node = h.get_by_label("Quarter").accesskit_node().parent();
+    while let Some(n) = node.as_ref().filter(|n| n.role() != egui::accesskit::Role::RadioGroup) {
+        node = n.parent();
+    }
+    assert_eq!(node.expect("the segment sits under its radio group").label().as_deref(), Some("4 weeks, Quarter"));
+    let (_, group, next) = *h.state();
+    assert!(next.top() >= group.bottom(), "{next:?} overlaps {group:?}");
+}

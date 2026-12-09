@@ -7,7 +7,9 @@ interaction; `layout` provides toolbar fitting, split geometry and resize handle
 `fonts` installs the UI font stack, the same fallback order in every app.
 `localized` supplies number fields that write and read the user's region's numbers.
 `kit` is a ready-to-use set of everyday controls (buttons, switch, segmented control, chips,
-badges, bars, figure tiles, callouts, cards, keycaps, a text field) drawn from one `Kit` of
+badges, bars, figure tiles, callouts, cards, keycaps) and form controls (text fields of one or
+several lines, check boxes, radio groups, drop-down lists, number fields, and the frame that
+labels each one with its help or error) drawn from one `Kit` of
 design roles, crisp on the device pixel grid at fractional scales (see the guide's kit page).
 The controls were extracted from the craft-libs apps (DesignCraft, VectorCraft, PhotoCraft and
 others; see [UPSTREAM.md](https://github.com/julien-langlois/bevel/blob/main/UPSTREAM.md)), whose

@@ -106,3 +106,22 @@ pub fn clock(painter: &Painter, rect: Rect, color: Color32) {
     painter.circle_stroke(rect.center(), rect.width() * 0.44, s);
     painter.add(Shape::line(vec![at(rect, 0.5, 0.26), at(rect, 0.5, 0.52), at(rect, 0.68, 0.62)], s));
 }
+
+/// A plain tick: a box that is checked, the chosen item of a list.
+pub fn tick(painter: &Painter, rect: Rect, color: Color32) {
+    let s = Stroke::new((rect.width() / 6.0).clamp(1.5, 2.4), color);
+    painter.add(Shape::line(vec![at(rect, 0.18, 0.52), at(rect, 0.42, 0.75), at(rect, 0.84, 0.28)], s));
+}
+
+/// A horizontal dash: less, a box that is partly checked.
+pub fn minus(painter: &Painter, rect: Rect, color: Color32) {
+    let s = stroke(rect, color);
+    painter.line_segment([at(rect, 0.22, 0.5), at(rect, 0.78, 0.5)], s);
+}
+
+/// A cross of two strokes: more, add.
+pub fn plus(painter: &Painter, rect: Rect, color: Color32) {
+    let s = stroke(rect, color);
+    painter.line_segment([at(rect, 0.22, 0.5), at(rect, 0.78, 0.5)], s);
+    painter.line_segment([at(rect, 0.5, 0.22), at(rect, 0.5, 0.78)], s);
+}
