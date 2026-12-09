@@ -94,7 +94,7 @@ impl<'a> Menu<'a> {
         Self { anchor, width: None, id: None }
     }
 
-    /// Its width (the widest item's otherwise, at least 180 points).
+    /// Its width (at least 180 points otherwise, wider when an item needs it).
     pub fn width(mut self, width: f32) -> Self {
         self.width = Some(width);
         self
@@ -128,11 +128,19 @@ impl<'a> Menu<'a> {
         if Popup::is_id_open(&ctx, id) {
             ctx.accesskit_node_builder(id, |node| node.set_role(Role::Menu));
         }
-        if was_open && !Popup::is_id_open(&ctx, id) && ctx.input(|i| i.key_pressed(Key::Escape)) {
+        let picked = ctx.data_mut(|d| d.remove_temp::<bool>(picked_key())).unwrap_or(false);
+        if was_open && !Popup::is_id_open(&ctx, id) && (picked || ctx.input(|i| i.key_pressed(Key::Escape))) {
+            // A pick or Escape gives the focus back to the anchor; a click outside leaves it
+            // where the click put it.
             ctx.memory_mut(|m| m.request_focus(self.anchor.id));
         }
         shown.map(|r| r.inner)
     }
+}
+
+/// Set by an item's pick, for its menu to give the focus back to its anchor.
+fn picked_key() -> Id {
+    Id::NULL.with("bevel-kit-menu-picked")
 }
 
 /// Set while a menu opens: its first item takes the focus.
@@ -177,8 +185,16 @@ impl<'a> MenuItem<'a> {
 impl Widget for MenuItem<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let kit = Kit::for_ui(ui);
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), kit.control_height + 2.0), Sense::click());
         let text = self.text;
+        // What the item needs: the menu grows to its widest item rather than cut it.
+        let mut needed = 18.0 + ui.painter().layout_no_wrap(text.to_owned(), kit.font(0.0), kit.text).size().x;
+        if self.icon.is_some() {
+            needed += 22.0;
+        }
+        if let Some(key) = self.keycap {
+            needed += Keycap::layout(ui, &kit, key).1.x + 8.0;
+        }
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width().max(needed), kit.control_height + 2.0), Sense::click());
         response.widget_info(|| WidgetInfo::labeled(Role::MenuItem, ui.is_enabled(), text));
         if ui.data_mut(|d| d.remove_temp::<bool>(focus_first_key())).unwrap_or(false) {
             response.request_focus();
@@ -216,6 +232,7 @@ impl Widget for MenuItem<'_> {
             ui.painter().with_clip_rect(clip).text(pos2(left, rect.center().y), Align2::LEFT_CENTER, text, kit.font(0.0), color);
         }
         if response.clicked() {
+            ui.data_mut(|d| d.insert_temp(picked_key(), true));
             ui.close();
         }
         response.on_hover_cursor(CursorIcon::PointingHand)

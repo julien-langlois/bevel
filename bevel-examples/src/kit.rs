@@ -92,6 +92,7 @@ pub struct KitSheet {
     intake: usize,
     activity: usize,
     branches: String,
+    duration: String,
     name: String,
     comment: String,
     minutes: f64,
@@ -128,6 +129,7 @@ impl KitSheet {
             intake: 0,
             activity: 1,
             branches: "main, release 1.2".to_owned(),
+            duration: String::new(),
             name: String::new(),
             comment: "Reviewed the migration, rebased on main and fixed the flaky pipeline test.".to_owned(),
             minutes: 15.0,
@@ -186,7 +188,7 @@ impl KitSheet {
             Section::Forms => self.forms(ui),
             Section::Navigation => self.navigation(ui, &kit),
             Section::Overlays => self.overlays(ui, &kit),
-            Section::Dialog => dialog(ui),
+            Section::Dialog => dialog(ui, &mut self.duration),
             Section::Dashboard => self.dashboard(ui, &kit),
         }
     }
@@ -565,13 +567,12 @@ fn structure(ui: &mut Ui, kit: &Kit) {
 }
 
 /// A dialog over the section: the section keeps its height, the dialog sits in its middle.
-fn dialog(ui: &mut Ui) {
+fn dialog(ui: &mut Ui, duration: &mut String) {
     ui.add_space(300.0);
-    let mut duration = String::new();
     Dialog::new("kit-sheet-dialog", "Log time").subtitle("#4271 — Expose shipments over GraphQL").icon(glyph::clock).hint("Esc", "to cancel").show(
         ui.ctx(),
         |ui| {
-            FormField::new("Duration").show(ui, |ui| Field::new(&mut duration).hint("1h30, 45m, 1.5").id_salt("dialog-duration").show(ui));
+            FormField::new("Duration").show(ui, |ui| Field::new(duration).hint("1h30, 45m, 1.5").id_salt("dialog-duration").show(ui));
         },
         |ui| {
             ui.add(Button::primary("Log time"));

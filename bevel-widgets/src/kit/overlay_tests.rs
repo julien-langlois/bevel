@@ -263,3 +263,64 @@ fn a_popover_closes_on_escape() {
     h.run();
     assert!(h.query_by_label("December 2026").is_none());
 }
+
+#[test]
+fn a_collapsible_keeps_its_state_from_frame_to_frame() {
+    let mut h = harness((), |ui, _| {
+        Collapsible::new("PEOPLE").show(ui, |ui| ui.label("Renovate Bot"));
+    });
+    h.get_by_label("PEOPLE").click();
+    for _ in 0..5 {
+        h.run();
+    }
+    assert!(h.query_by_label("Renovate Bot").is_none(), "still closed five frames later");
+    h.get_by_label("PEOPLE").click();
+    for _ in 0..5 {
+        h.run();
+    }
+    assert!(h.query_by_label("Renovate Bot").is_some(), "still open five frames later");
+}
+
+#[test]
+fn a_menu_grows_to_its_widest_item() {
+    let long = "Until the end of the next release freeze window";
+    let mut h = harness((), move |ui, _| {
+        let button = ui.add(Button::new("Snooze"));
+        Menu::new(&button).show(|ui| {
+            ui.add(MenuItem::new("For 1 hour"));
+            ui.add(MenuItem::new(long).keycap("4"));
+        });
+    });
+    h.get_by_label("Snooze").click();
+    for _ in 0..3 {
+        h.run();
+    }
+    let item = h.get_by_label(long).rect();
+    let text = h.ctx.fonts_mut(|f| f.layout_no_wrap(long.to_owned(), egui::FontId::proportional(13.0), egui::Color32::WHITE).size().x);
+    assert!(item.width() > 180.0 && item.width() >= text, "{} wide for {text} of text", item.width());
+    assert_eq!(h.get_by_label("For 1 hour").rect().width(), item.width(), "every item takes the menu's width");
+}
+
+#[test]
+fn a_pick_gives_the_focus_back_to_the_menus_button() {
+    let mut h = harness((), |ui, _| {
+        let button = ui.add(Button::new("Snooze"));
+        Menu::new(&button).show(|ui| ui.add(MenuItem::new("For 1 hour")));
+    });
+    h.get_by_label("Snooze").click();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    h.run();
+    assert!(h.query_by_label("For 1 hour").is_none(), "closed");
+    assert!(h.get_by_label("Snooze").is_focused(), "the focus is back on the button");
+}
+
+#[test]
+fn tabs_have_a_name_without_one_given() {
+    let mut h = harness(0usize, |ui, view| {
+        ui.add(Tabs::new(view, &["Overview", "Changes"]));
+    });
+    h.run();
+    assert!(h.query_by_label("Tabs").is_some());
+}

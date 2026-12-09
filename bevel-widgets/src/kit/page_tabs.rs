@@ -28,7 +28,7 @@ pub struct Tabs<'a> {
 
 impl<'a> Tabs<'a> {
     pub fn new(selected: &'a mut usize, labels: &'a [&'a str]) -> Self {
-        Self { selected, labels, counts: &[], name: "", columns: None, id_salt: None }
+        Self { selected, labels, counts: &[], name: "Tabs", columns: None, id_salt: None }
     }
 
     /// A count after each tab's name, by index; `None` (or past the end) shows none.
