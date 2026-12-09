@@ -2,7 +2,9 @@
 //! switch, a segmented control, chips and badges, status dots, avatars, progress bars, figure
 //! tiles, callouts, section headers, dividers, key/value rows, keycaps, an empty state, cards,
 //! choice and legend chips, and the controls of a form: text fields of one or several lines, check
-//! boxes, radio groups, drop-down lists, number fields, and the frame that labels each one.
+//! boxes, radio groups, drop-down lists, number fields, and the frame that labels each one. Then
+//! what organizes and overlays a window: tabs, list rows, sections that fold, links, removable
+//! chips, sunken wells and commands to copy, menus and popovers, dialogs and toasts.
 //!
 //! Every control reads its colors, radii and sizes from a [`Kit`]: the app installs one once
 //! ([`Kit::install`], or `bevel_theme::Theme::apply`, which derives it from the theme's tokens)
@@ -28,12 +30,19 @@ mod button;
 mod callout;
 mod checkbox;
 mod chips;
+mod collapsible;
+mod dialog;
 mod field;
 mod form_field;
 pub mod glyph;
+mod link;
+mod list_row;
+mod menu;
 mod number_field;
+mod page_tabs;
 pub mod paint;
 mod radio;
+mod removable_chip;
 mod segmented;
 mod select;
 mod stat;
@@ -41,16 +50,24 @@ mod status;
 mod structure;
 mod switch;
 mod text_area;
+mod well;
 
 pub use bars::{ProgressBar, StackedBar};
 pub use button::{Button, ButtonSize, Variant};
 pub use callout::{Callout, CalloutResponse, EmptyState};
 pub use checkbox::Checkbox;
 pub use chips::{Badge, ChoiceChip, Counter, FilterChip, LegendChip};
+pub use collapsible::{Collapsible, CollapsibleResponse};
+pub use dialog::{Dialog, DialogResponse, Toast, ToastResponse};
 pub use field::Field;
 pub use form_field::FormField;
+pub use link::Link;
+pub use list_row::ListRow;
+pub use menu::{Menu, MenuItem, MenuSeparator, Popover};
 pub use number_field::NumberField;
+pub use page_tabs::Tabs;
 pub use radio::RadioGroup;
+pub use removable_chip::{RemovableChip, RemovableChipResponse};
 pub use segmented::Segmented;
 pub use select::Select;
 pub use stat::{MetricRow, Stat, Trend};
@@ -58,6 +75,7 @@ pub use status::{Avatar, LegendItem, Spinner, StatusDot};
 pub use structure::{Card, Divider, KeyValueRows, KeyValues, Keycap, SectionHeader, Shortcut};
 pub use switch::Switch;
 pub use text_area::TextArea;
+pub use well::{CommandBox, Well};
 
 /// A status color as a pair: a tinted background and a foreground readable on it (and on the
 /// surfaces around it).
@@ -286,5 +304,7 @@ pub(crate) fn focus_ring_at(ui: &egui::Ui, kit: &Kit, focused: bool, rect: egui:
 
 #[cfg(test)]
 mod form_tests;
+#[cfg(test)]
+mod overlay_tests;
 #[cfg(test)]
 mod tests;

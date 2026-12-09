@@ -258,20 +258,33 @@ impl<'a> Keycap<'a> {
     }
 }
 
+impl Keycap<'_> {
+    /// The key's text laid out, and the cap's size around it.
+    pub(crate) fn layout(ui: &Ui, kit: &Kit, key: &str) -> (std::sync::Arc<egui::Galley>, egui::Vec2) {
+        let galley = ui.painter().layout_no_wrap(key.to_owned(), kit.medium_font(-2.0), kit.text_secondary);
+        let height = galley.size().y + 4.0;
+        let size = vec2((galley.size().x + 10.0).max(height + 2.0), height + 1.0);
+        (galley, size)
+    }
+
+    /// Paints the cap in `rect`, as [`Keycap::layout`] sized it.
+    pub(crate) fn paint(ui: &Ui, kit: &Kit, rect: egui::Rect, galley: std::sync::Arc<egui::Galley>) {
+        let radius = CornerRadius::same(kit.radii.small);
+        // The key's lower edge: a second, darker outline one pixel below.
+        let body = egui::Rect::from_min_max(rect.min, pos2(rect.max.x, rect.max.y - 1.0));
+        ui.painter().crisp_frame(rect, radius, kit.border, kit.border);
+        ui.painter().crisp_frame(body, radius, kit.raised, kit.border);
+        ui.painter().galley(body.center() - galley.size() / 2.0, galley, kit.text_secondary);
+    }
+}
+
 impl Widget for Keycap<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let kit = Kit::for_ui(ui);
-        let galley = ui.painter().layout_no_wrap(self.key.to_owned(), kit.medium_font(-2.0), kit.text_secondary);
-        let height = galley.size().y + 4.0;
-        let size = vec2((galley.size().x + 10.0).max(height + 2.0), height + 1.0);
+        let (galley, size) = Keycap::layout(ui, &kit, self.key);
         let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
         if ui.is_rect_visible(rect) {
-            let radius = CornerRadius::same(kit.radii.small);
-            // The key's lower edge: a second, darker outline one pixel below.
-            let body = egui::Rect::from_min_max(rect.min, pos2(rect.max.x, rect.max.y - 1.0));
-            ui.painter().crisp_frame(rect, radius, kit.border, kit.border);
-            ui.painter().crisp_frame(body, radius, kit.raised, kit.border);
-            ui.painter().galley(body.center() - galley.size() / 2.0, galley, kit.text_secondary);
+            Keycap::paint(ui, &kit, rect, galley);
         }
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.key));
         response
