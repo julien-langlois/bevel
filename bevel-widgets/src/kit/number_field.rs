@@ -17,7 +17,8 @@ const STEP: f32 = 28.0;
 /// A number field: `−`, the value, `+`, then an optional unit ("minutes"). The buttons and the
 /// up and down arrows (while the value has focus) move it by [`NumberField::step`], within
 /// [`NumberField::range`]; typed text is read when the field loses focus or on Enter, clamped and
-/// rounded to [`NumberField::decimals`] (text that does not read as a number keeps the old value).
+/// rounded to [`NumberField::decimals`] (text that does not read as a finite number keeps the old
+/// value, and leaving the field untouched never rounds it).
 /// Every change marks the response changed.
 ///
 /// The value is written and read with `{:.N}` and a `.` or `,` decimal mark by default;
@@ -169,24 +170,27 @@ impl<'a> NumberField<'a> {
         let value_rect = Rect::from_min_max(pos2(less.right(), field.top()), pos2(more.left(), field.bottom()));
 
         let old = *self.value;
+        let shown = self.write(old);
+        // The text being typed, kept until it is read: still there on the frame after another
+        // widget took the focus, when egui reports `lost_focus`.
+        let pending = ui.data(|d| d.get_temp::<String>(text_id));
+        // Typed text as a value: the shown text stands for `old` itself (reading it back would round
+        // it to the shown decimals), and text that is no finite number gives none.
+        let read = |text: &str| if text == shown { Some(old) } else { self.read(text).filter(|v| v.is_finite()).map(|v| self.settle(v)) };
         let mut value = old;
-        let focused = ui.memory(|m| m.has_focus(edit_id));
-        // The arrows step the value; consumed before the text edit moves its cursor with them.
-        if focused {
+        // The arrows step from what is typed; consumed before the text edit moves its cursor.
+        if ui.memory(|m| m.has_focus(edit_id)) {
             let (up, down) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::ArrowUp), i.consume_key(Modifiers::NONE, Key::ArrowDown)));
-            if up {
-                value = self.settle(value + self.step);
-            } else if down {
-                value = self.settle(value - self.step);
-            }
             if up || down {
+                let base = pending.as_deref().and_then(read).unwrap_or(old);
+                value = self.settle(base + if up { self.step } else { -self.step });
                 ui.data_mut(|d| d.insert_temp(text_id, self.write(value)));
             }
         }
 
         let radius = CornerRadius::same(kit.radii.medium);
         ui.painter().crisp_fill(field, radius, kit.input);
-        let mut text = if focused { ui.data(|d| d.get_temp::<String>(text_id)).unwrap_or_else(|| self.write(value)) } else { self.write(value) };
+        let mut text = ui.data(|d| d.get_temp::<String>(text_id)).unwrap_or_else(|| self.write(value));
         let edit = TextEdit::singleline(&mut text)
             .id(edit_id)
             .frame(egui::Frame::NONE)
@@ -195,13 +199,15 @@ impl<'a> NumberField<'a> {
             .font(egui::FontId::monospace(kit.text_size - 0.5))
             .align(egui::Align2::CENTER_CENTER);
         let mut response = ui.put(value_rect.shrink2(vec2(6.0, 0.0)), edit);
-        if response.has_focus() {
+        let editing = response.has_focus();
+        if editing {
             ui.data_mut(|d| d.insert_temp(text_id, text.clone()));
         }
-        let submitted = response.lost_focus() || (response.has_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
-        if submitted {
-            if let Some(typed) = self.read(&text) {
-                value = self.settle(typed);
+        // Read on Enter, or once the field no longer has the focus (however it lost it).
+        let held = ui.data(|d| d.get_temp::<String>(text_id)).is_some();
+        if (editing && ui.input(|i| i.key_pressed(Key::Enter))) || (!editing && held) {
+            if let Some(typed) = read(&text) {
+                value = typed;
             }
             ui.data_mut(|d| d.remove::<String>(text_id));
         }
@@ -257,7 +263,8 @@ impl<'a> NumberField<'a> {
             }
             node.set_numeric_value_step(step);
         });
-        if value != old {
+        // By bits: a NaN the app passed in is not a change on every frame.
+        if value.to_bits() != old.to_bits() {
             *self.value = value;
             response.mark_changed();
         }

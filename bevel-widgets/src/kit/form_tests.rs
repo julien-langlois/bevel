@@ -242,3 +242,101 @@ fn a_number_field_writes_and_reads_the_regions_numbers() {
     h.run();
     assert_eq!(*h.state(), 2000.3);
 }
+
+/// The number field, field by field: `(value, other text)`.
+fn number_and_field(value: f64, decimals: usize) -> Harness<'static, (f64, String)> {
+    harness((value, String::new()), move |ui, (value, other)| {
+        Field::new(other).hint("Name").id_salt("other").show(ui);
+        NumberField::new(value).decimals(decimals).range(0.0..=100.0).name("Count").show(ui);
+    })
+}
+
+fn retype(h: &mut Harness<'static, (f64, String)>, text: &str) {
+    h.get_by_label("Count").focus();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    h.get_by_label("Count").type_text(text);
+    h.run();
+}
+
+#[test]
+fn a_number_field_refuses_nan() {
+    let mut h = number_and_field(5.0, 0);
+    retype(&mut h, "NaN");
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(h.state().0, 5.0);
+}
+
+#[test]
+fn a_number_fields_arrows_step_from_the_text_being_typed() {
+    let mut h = number_and_field(2.0, 0);
+    retype(&mut h, "20");
+    h.key_press(Key::ArrowUp);
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(h.state().0, 21.0);
+}
+
+#[test]
+fn a_number_field_keeps_what_was_typed_when_a_field_above_takes_the_focus() {
+    let mut h = number_and_field(2.0, 0);
+    retype(&mut h, "42");
+    h.get_by_label("Name").click();
+    h.run();
+    h.run();
+    assert_eq!(h.state().0, 42.0);
+}
+
+#[test]
+fn leaving_an_untouched_number_field_keeps_its_exact_value() {
+    let mut h = number_and_field(1.234_567_89, 1);
+    h.get_by_label("Count").focus();
+    h.run();
+    h.get_by_label("Name").click();
+    h.run();
+    h.run();
+    assert_eq!(h.state().0, 1.234_567_89);
+}
+
+#[test]
+fn radio_options_are_children_of_their_named_group() {
+    let h = harness(0usize, |ui, chosen| {
+        ui.add(RadioGroup::new(chosen, &["Light", "Dark"]).name("Theme"));
+    });
+    let option = h.get_by_label("Dark");
+    // Up through the child `Ui`'s container, to the group.
+    let mut node = option.accesskit_node().parent();
+    while let Some(n) = node.as_ref().filter(|n| n.role() != AkRole::RadioGroup) {
+        node = n.parent();
+    }
+    let group = node.expect("the option sits under a radio group");
+    assert_eq!(group.label().as_deref(), Some("Theme"));
+}
+
+#[test]
+fn a_click_outside_a_select_leaves_the_focus_where_it_went() {
+    let mut h = harness((0usize, String::new()), |ui, (chosen, other)| {
+        Field::new(other).hint("Name").id_salt("other").show(ui);
+        Select::new(chosen, &["Design", "Development"]).name("Activity").show(ui);
+    });
+    h.get_by_label("Activity").click();
+    h.run();
+    assert!(h.query_by_label("Development").is_some());
+    h.get_by_label("Name").click();
+    h.run();
+    h.run();
+    assert!(h.query_by_label("Development").is_none(), "closed");
+    assert!(h.get_by_label("Name").accesskit_node().is_focused(), "the field clicked keeps the focus");
+}
+
+#[test]
+fn what_follows_a_radio_group_is_laid_out_below_it() {
+    let h = harness((0usize, egui::Rect::NOTHING, egui::Rect::NOTHING), |ui, (chosen, group, next)| {
+        *group = ui.add(RadioGroup::new(chosen, &["Light", "Dark"]).name("Theme")).rect;
+        *next = ui.label("After").rect;
+    });
+    let (_, group, next) = *h.state();
+    assert!(next.top() >= group.bottom(), "{next:?} overlaps {group:?}");
+}

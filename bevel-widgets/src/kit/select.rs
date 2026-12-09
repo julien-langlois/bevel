@@ -131,6 +131,8 @@ impl<'a> Select<'a> {
             .inner_margin(Margin::same(4))
             .shadow(Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(90) });
         let shown = *self.selected;
+        let escape = open && ui.input(|i| i.key_pressed(Key::Escape));
+        let mut picked = false;
         // The list opens on this click: the chosen option takes the focus, for the arrows.
         let opening = response.clicked() && !open;
         Popup::menu(&response).id(popup_id).width(width).gap(4.0).frame(frame).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
@@ -157,13 +159,15 @@ impl<'a> Select<'a> {
                     focus_ring(ui, &kit, &row_response, kit.radii.small + 1);
                     if row_response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                         chosen = index;
+                        picked = true;
                         Popup::close_id(ui.ctx(), popup_id);
                     }
                 }
             });
         });
-        if open && !Popup::is_id_open(ui.ctx(), popup_id) {
-            // Closed by a pick or Escape: the field gets the focus back.
+        // Closed by a pick or Escape: the field gets the focus back. A click outside keeps the
+        // focus where it went.
+        if open && !Popup::is_id_open(ui.ctx(), popup_id) && (picked || escape) {
             response.request_focus();
         }
         if chosen != *self.selected && chosen < count {
