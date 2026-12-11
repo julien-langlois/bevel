@@ -3,7 +3,7 @@ name = "bevel-i18n"
 description = "Translation lookup with fallback, CLDR plurals and number formats, the system locale and region, search folding and locale sorting, on ICU4X."
 version.workspace = true
 edition.workspace = true
-# data/*.postcard and data/locales.rs are generated from CLDR (Unicode License v3).
+# data/*.postcard, data/locales.rs and data/territories.txt are generated from CLDR (Unicode License v3).
 license = "(MIT OR Apache-2.0) AND Unicode-3.0"
 readme = "README.md"
 keywords = ["i18n", "l10n", "translation", "plural", "icu4x"]
@@ -47,6 +47,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [features]
 # Locale sorting (`collate`), with ICU4X collation data for the suite's locales embedded.
 collate = ["dep:icu_collator", "icu_provider/serde", "icu_provider_blob/alloc"]
+# Countries' names in every well-covered CLDR locale (`territory_name`): about 560 KB embedded.
+territories = []
 
 [lints]
 workspace = true

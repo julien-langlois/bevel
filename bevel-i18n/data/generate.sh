@@ -21,3 +21,6 @@ TMPDIR=$CACHE icu4x-datagen --format blob --overwrite \
 ZIP=$CACHE/icu4x-source-cache/github.com/unicode-org/cldr-json/releases/download/$CLDR/cldr-$CLDR-json-full.zip
 python3 -I "$HERE/locales.py" "$ZIP" "$CLDR" > "$HERE/locales.rs.tmp"
 mv "$HERE/locales.rs.tmp" "$HERE/locales.rs"
+
+python3 -I "$HERE/territories.py" "$ZIP" "$CLDR" > "$HERE/territories.txt.tmp"
+mv "$HERE/territories.txt.tmp" "$HERE/territories.txt"
