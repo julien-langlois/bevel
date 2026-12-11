@@ -1,4 +1,4 @@
-"""Writes territories.txt from CLDR's JSON release: the countries' names (ISO 3166-1 alpha-2) in
+"""Writes territories.txt from CLDR's JSON release: the countries' names (ISO 3166-1 alpha-2, and XK) in
 every locale of modern or moderate coverage. A name equal to the one its parent locale gives is
 left out (looked up again at run time by dropping trailing subtags, down to English).
 
@@ -12,6 +12,14 @@ import json
 import re
 import sys
 import zipfile
+
+
+# CLDR's two-letter codes that are not ISO 3166-1 countries: unknown, pseudo-locales and
+# groupings (ZZ, XA, XB, EU, EZ, UN, QO), and ISO's exceptional reservations for places
+# already part of a country (AC Ascension, CP Clipperton, CQ Sark, DG Diego Garcia, EA Ceuta
+# and Melilla, IC the Canary Islands, TA Tristan da Cunha). XK (Kosovo), user-assigned in
+# ISO 3166 but the code CLDR, the EU and most software use, is kept.
+NOT_COUNTRIES = {"ZZ", "XA", "XB", "EU", "EZ", "UN", "QO", "AC", "CP", "CQ", "DG", "EA", "IC", "TA"}
 
 
 def main():
@@ -28,7 +36,7 @@ def main():
                 continue
             data = json.loads(z.read(name))["main"][locale]["localeDisplayNames"]["territories"]
             names[locale] = {k: v for k, v in data.items() if re.fullmatch(r"[A-Z]{2}", k)}
-    codes = sorted(c for c in names["en"] if c not in ("ZZ", "XA", "XB", "EU", "EZ", "UN", "QO"))
+    codes = sorted(c for c in names["en"] if c not in NOT_COUNTRIES)
 
     def parent(locale):
         parts = locale.split("-")
