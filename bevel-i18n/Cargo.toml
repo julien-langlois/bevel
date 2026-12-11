@@ -15,8 +15,8 @@ authors.workspace = true
 
 [dependencies]
 # Numbers and plural rules, on CLDR data (data/numbers.postcard) generated for one ICU4X minor
-# version, hence `~2.3`.
-fixed_decimal = { version = "0.7.2", default-features = false }
+# version, hence `~2.4`. ICU4X 2.4 itself needs fixed_decimal 0.7.3.
+fixed_decimal = { version = "0.7.3", default-features = false }
 icu_decimal = { version = "~2.4", default-features = false, features = ["serde"] }
 icu_locale_core = { version = "~2.4", default-features = false }
 icu_locale_fallback = { version = "~2.4", default-features = false, features = ["compiled_data"] }
