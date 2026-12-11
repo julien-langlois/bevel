@@ -12,7 +12,7 @@
 //! ```
 
 use egui::emath::GuiRounding as _;
-use egui::{Color32, CornerRadius, Painter, Rangef, Rect, Stroke, StrokeKind};
+use egui::{Color32, CornerRadius, FontId, Galley, Painter, Rangef, Rect, Stroke, StrokeKind};
 
 /// One device pixel, in points, at `pixels_per_point`.
 pub fn hairline_width(pixels_per_point: f32) -> f32 {
@@ -22,6 +22,33 @@ pub fn hairline_width(pixels_per_point: f32) -> f32 {
 /// `rect` with its edges moved to the nearest device pixel edges.
 pub fn snap_rect(rect: Rect, pixels_per_point: f32) -> Rect {
     rect.round_to_pixels(pixels_per_point)
+}
+
+/// The height of `font`'s capitals in points: an `H`'s ink, measured once per size by egui's
+/// layout cache; 0.7 of the size if the font draws no `H`.
+pub fn cap_height(painter: &Painter, font: &FontId) -> f32 {
+    let galley = painter.layout_no_wrap("H".to_owned(), font.clone(), Color32::WHITE);
+    let ink = galley.rows.first().and_then(|row| row.glyphs.first()).map_or(0.0, |glyph| glyph.uv_rect.size.y);
+    if ink > 0.0 { ink } else { 0.7 * font.size }
+}
+
+/// The top at which to paint a one-line `galley` so that its capitals sit centred on
+/// `center_y`. Centring the galley's box puts the letters a little high, since the box keeps
+/// room for descenders: next to an icon, a dot or in a bar, text centred by its capitals reads
+/// as centred.
+///
+/// ```ignore
+/// let galley = painter.layout_no_wrap(name.into(), font, color);
+/// let top = bevel_widgets::kit::paint::cap_centred_top(painter, &galley, row.center().y);
+/// painter.galley(pos2(row.left() + 8.0, top), galley, color);
+/// ```
+pub fn cap_centred_top(painter: &Painter, galley: &Galley, center_y: f32) -> f32 {
+    let baseline = galley.rows.first().and_then(|row| row.glyphs.first().map(|glyph| row.pos.y + glyph.pos.y));
+    let font = galley.job.sections.first().map(|section| section.format.font_id.clone());
+    match (baseline, font) {
+        (Some(baseline), Some(font)) => center_y - (baseline - cap_height(painter, &font) / 2.0),
+        _ => center_y - galley.size().y / 2.0,
+    }
 }
 
 /// Grid-aligned drawing on an egui [`Painter`].

@@ -187,6 +187,10 @@ the coverage of each pixel row at fractional scales. For egui's own `Frame`, `Ca
 and `Theme::card_frame_for(ctx)` give a card frame whose outline is one device pixel at the
 current scale (`Card::frame(&kit)` and `Theme::card_frame()` keep a one-point outline).
 
+Text next to an icon or in a bar reads centred when its capitals are, not its box (which keeps
+room for descenders): `paint::cap_centred_top(painter, &galley, center_y)` gives the top to paint
+a one-line galley at, and `paint::cap_height` the height of a font's capitals.
+
 ## Keyboard and screen readers
 
 Every interactive control takes focus with Tab, shows the kit's focus ring, and activates with

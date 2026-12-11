@@ -730,3 +730,22 @@ fn segments_are_children_of_their_group_and_what_follows_sits_below() {
     let (_, group, next) = *h.state();
     assert!(next.top() >= group.bottom(), "{next:?} overlaps {group:?}");
 }
+
+#[test]
+fn text_centred_by_its_capitals_keeps_their_middle_on_the_line() {
+    let ctx = Context::default();
+    let mut output = ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(300.0, 100.0))), ..Default::default() }, |ui| {
+        let painter = ui.painter();
+        let font = egui::FontId::proportional(14.0);
+        let cap = paint::cap_height(painter, &font);
+        assert!((0.55 * 14.0..0.85 * 14.0).contains(&cap), "{cap}");
+        let galley = painter.layout_no_wrap("Milestones due".to_owned(), font, Color32::WHITE);
+        let center = 50.0;
+        let top = paint::cap_centred_top(painter, &galley, center);
+        // The capitals' middle is on the line.
+        let row = &galley.rows[0];
+        let baseline = top + row.pos.y + row.glyphs[0].pos.y;
+        assert!((baseline - cap / 2.0 - center).abs() < 0.01);
+    });
+    output.textures_delta.clear();
+}
