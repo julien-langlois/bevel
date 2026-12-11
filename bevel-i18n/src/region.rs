@@ -104,6 +104,24 @@ impl Region {
         SYSTEM.get_or_init(read_system).clone()
     }
 
+    /// The country a locale tag names, ISO 3166-1 alpha-2 in upper case: `FR` for `fr-FR`,
+    /// `CH` for `de_CH.UTF-8`, `PL` for Apple's `en_US@rg=plzzzz`. `None` when the tag names
+    /// none: a bare language (`en` included, unlike [`Region::from_tag`]'s conventions), the C
+    /// locale, or a UN M.49 area (`es-419`). For what depends on where the user is rather than
+    /// on how they write: public holidays, a default country in a form.
+    pub fn territory_of(tag: &str) -> Option<String> {
+        Tag::parse_given(tag).map(|tag| tag.territory).filter(|t| t.len() == 2)
+    }
+
+    /// The country the system's dates follow, read once, then cached ([`Region::territory_of`]
+    /// of its locale): Windows' regional format, Apple's Region setting, on Linux and the BSDs
+    /// `LC_ALL`, else `LC_TIME`, else `LANG`, else the preferred locale. `None` when the system
+    /// names no country (the C locale, a bare language).
+    pub fn system_territory() -> Option<&'static str> {
+        static TERRITORY: OnceLock<Option<String>> = OnceLock::new();
+        TERRITORY.get_or_init(|| system_locale_for_dates().and_then(|tag| Region::territory_of(&tag))).as_deref()
+    }
+
     fn from_parts(tag: &Tag) -> Region {
         let territory = tag.territory.as_str();
         let measurement = tag.measurement.unwrap_or(if INCHES.contains(&territory) { Measurement::Us } else { Measurement::Metric });
@@ -141,7 +159,17 @@ impl Default for Tag {
 }
 
 impl Tag {
+    /// [`Tag::parse_given`], with a bare `en` in the United States.
     fn parse(tag: &str) -> Option<Tag> {
+        let mut out = Tag::parse_given(tag)?;
+        if out.territory.is_empty() && out.language == "en" {
+            out.territory = "US".into();
+        }
+        Some(out)
+    }
+
+    /// The parts the tag gives, no territory implied.
+    fn parse_given(tag: &str) -> Option<Tag> {
         // Locale tags are short; anything long is junk and only its start is read.
         let tag: String = tag.chars().take(64).collect();
         let (tag, modifier) = tag.split_once('@').unwrap_or((&tag, ""));
@@ -210,9 +238,6 @@ impl Tag {
                 }
                 _ => {}
             }
-        }
-        if out.territory.is_empty() && out.language == "en" {
-            out.territory = "US".into();
         }
         Some(out)
     }
@@ -325,6 +350,34 @@ fn hour_cycle_of(pattern: &str) -> Option<HourCycle> {
     None
 }
 
+/// The locale tag the system's dates follow, for [`Region::system_territory`].
+#[cfg(any(test, all(unix, not(any(target_vendor = "apple", target_os = "android")))))]
+fn posix_locale_for_dates(var: impl Fn(&str) -> Option<String>, platform: impl FnOnce() -> Option<String>) -> Option<String> {
+    let var = |name: &str| var(name).filter(|v| !v.trim().is_empty());
+    var("LC_ALL").or_else(|| var("LC_TIME")).or_else(|| var("LANG").filter(|v| !is_c_locale(v))).or_else(platform)
+}
+
+#[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
+fn system_locale_for_dates() -> Option<String> {
+    posix_locale_for_dates(|name| std::env::var(name).ok(), sys_locale::get_locale)
+}
+
+#[cfg(windows)]
+fn system_locale_for_dates() -> Option<String> {
+    let key = windows_registry::CURRENT_USER.open(r"Control Panel\International").ok();
+    key.as_ref().and_then(|key| key.get_string("LocaleName").ok()).or_else(sys_locale::get_locale)
+}
+
+#[cfg(target_vendor = "apple")]
+fn system_locale_for_dates() -> Option<String> {
+    Some(objc2_foundation::NSLocale::currentLocale().localeIdentifier().to_string())
+}
+
+#[cfg(any(target_os = "android", not(any(windows, unix))))]
+fn system_locale_for_dates() -> Option<String> {
+    sys_locale::get_locale()
+}
+
 #[cfg(windows)]
 fn read_system() -> Region {
     let key = windows_registry::CURRENT_USER.open(r"Control Panel\International").ok();
@@ -366,6 +419,34 @@ mod tests {
 
     fn conventions(r: &Region) -> (Paper, Measurement) {
         (r.paper, r.measurement)
+    }
+
+    #[test]
+    fn names_the_country_a_tag_gives_and_none_it_implies() {
+        assert_eq!(Region::territory_of("fr-FR").as_deref(), Some("FR"));
+        assert_eq!(Region::territory_of("de_CH.UTF-8@euro").as_deref(), Some("CH"));
+        assert_eq!(Region::territory_of("zh-Hans-CN").as_deref(), Some("CN"));
+        assert_eq!(Region::territory_of("en_US@rg=plzzzz").as_deref(), Some("PL"));
+        assert_eq!(Region::territory_of("sr-Latn-RS").as_deref(), Some("RS"));
+        for none in ["en", "fr", "C", "C.UTF-8", "POSIX", "es-419", "", "nonsense"] {
+            assert_eq!(Region::territory_of(none), None, "{none}");
+        }
+        // Bare English still writes like the United States.
+        assert_eq!(Region::from_tag("en").numbers, "en-US");
+    }
+
+    #[test]
+    fn the_system_s_dates_follow_lc_all_then_lc_time_then_lang() {
+        let env =
+            |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string());
+        let platform = || Some("it-IT".to_string());
+        let read = |pairs| posix_locale_for_dates(env(pairs), platform);
+        assert_eq!(read(&[("LC_ALL", "de_AT.UTF-8"), ("LC_TIME", "fr_FR.UTF-8")]).as_deref(), Some("de_AT.UTF-8"));
+        assert_eq!(read(&[("LC_TIME", "fr_CH.UTF-8"), ("LANG", "en_GB.UTF-8")]).as_deref(), Some("fr_CH.UTF-8"));
+        assert_eq!(read(&[("LANG", "en_GB.UTF-8")]).as_deref(), Some("en_GB.UTF-8"));
+        assert_eq!(read(&[("LANG", "C.UTF-8"), ("LC_TIME", "")]).as_deref(), Some("it-IT"));
+        // The C locale in LC_ALL names no country.
+        assert_eq!(read(&[("LC_ALL", "C.UTF-8")]).and_then(|t| Region::territory_of(&t)), None);
     }
 
     #[test]

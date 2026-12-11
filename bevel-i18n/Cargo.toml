@@ -3,7 +3,7 @@ name = "bevel-i18n"
 description = "Translation lookup with fallback, CLDR plurals and number formats, the system locale and region, search folding and locale sorting, on ICU4X."
 version.workspace = true
 edition.workspace = true
-# data/*.postcard and data/locales.rs are generated from CLDR (Unicode License v3).
+# data/*.postcard, data/locales.rs and data/territories.txt are generated from CLDR (Unicode License v3).
 license = "(MIT OR Apache-2.0) AND Unicode-3.0"
 readme = "README.md"
 keywords = ["i18n", "l10n", "translation", "plural", "icu4x"]
@@ -15,22 +15,22 @@ authors.workspace = true
 
 [dependencies]
 # Numbers and plural rules, on CLDR data (data/numbers.postcard) generated for one ICU4X minor
-# version, hence `~2.3`.
-fixed_decimal = { version = "0.7.2", default-features = false }
-icu_decimal = { version = "~2.3", default-features = false, features = ["serde"] }
-icu_locale_core = { version = "~2.3", default-features = false }
-icu_locale_fallback = { version = "~2.3", default-features = false, features = ["compiled_data"] }
-icu_plurals = { version = "~2.3", default-features = false, features = ["serde"] }
-icu_provider = { version = "~2.3", default-features = false, features = ["sync"] }
-icu_provider_adapters = { version = "~2.3", default-features = false }
-icu_provider_blob = { version = "~2.3", default-features = false }
+# version, hence `~2.4`. ICU4X 2.4 itself needs fixed_decimal 0.7.3.
+fixed_decimal = { version = "0.7.3", default-features = false }
+icu_decimal = { version = "~2.4", default-features = false, features = ["serde"] }
+icu_locale_core = { version = "~2.4", default-features = false }
+icu_locale_fallback = { version = "~2.4", default-features = false, features = ["compiled_data"] }
+icu_plurals = { version = "~2.4", default-features = false, features = ["serde"] }
+icu_provider = { version = "~2.4", default-features = false, features = ["sync"] }
+icu_provider_adapters = { version = "~2.4", default-features = false }
+icu_provider_blob = { version = "~2.4", default-features = false }
 writeable = "0.6.4"
 log = "0.4.34"
 sys-locale = "0.3"
-icu_normalizer = "~2.3"
-icu_properties = "~2.3"
+icu_normalizer = "~2.4"
+icu_properties = "~2.4"
 # Generated data fits one ICU4X minor version; data/generate-collation.sh names its datagen.
-icu_collator = { version = "~2.3.1", default-features = false, features = ["serde"], optional = true }
+icu_collator = { version = "~2.4.1", default-features = false, features = ["serde"], optional = true }
 unicode-bidi = "0.3.18"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -47,6 +47,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [features]
 # Locale sorting (`collate`), with ICU4X collation data for the suite's locales embedded.
 collate = ["dep:icu_collator", "icu_provider/serde", "icu_provider_blob/alloc"]
+# Countries' names in every well-covered CLDR locale (`territory_name`): about 560 KB embedded.
+territories = []
 
 [lints]
 workspace = true

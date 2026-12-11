@@ -23,6 +23,8 @@ mod number;
 mod region;
 mod scripts;
 mod size;
+#[cfg(feature = "territories")]
+mod territories;
 
 /// The CLDR number and plural data for every CLDR locale, from `data/generate.sh`.
 mod data {
@@ -61,6 +63,8 @@ pub use number::{NumberError, parse_number};
 pub use region::{HourCycle, Measurement, Paper, Region};
 pub use scripts::{Direction, Han, Script, base_direction, direction, han, scripts};
 pub use size::{FileSize, SizeUnit};
+#[cfg(feature = "territories")]
+pub use territories::{territory_codes, territory_name};
 
 /// The catalogs an app embeds, one entry per locale: (locale, shared catalog, the app's catalog).
 /// A missing catalog is `""`.
