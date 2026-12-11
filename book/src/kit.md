@@ -48,6 +48,7 @@ the controls derive one from egui's visuals (`Kit::from_visuals`).
 | `Checkbox` | A check box with its label and an optional detail under it; partly checked (`indeterminate`); the box alone |
 | `RadioGroup` | One choice among a few as radio buttons, each with an optional detail; as outlined cards; in a row |
 | `Select` | A drop-down list drawn like a field, the chosen option ticked; a placeholder; in error |
+| `Combobox` | A `Select` you can type into, for long lists: what is typed filters the options, accents and case aside, the matched letters in the accent |
 | `NumberField` | A number with − and + buttons and a unit, within a range, in steps, with the region's own format |
 | `FormField` | What goes around a form control: its label (and an "optional" tag), its help or its error, an aside |
 | `Tabs` | The views of a page as underlined tabs with optional counts, or of a narrow panel as a grid of pills; the arrow keys move them |
@@ -121,6 +122,11 @@ ui.add(RadioGroup::new(&mut intake, &["Every new MR", "Only those I add"])
 - **Selects** open their list on a click, Space or Enter, with the chosen option ticked and
   focused; a pick or Escape closes it and gives the focus back to the field. Closed and
   focused, the up and down arrows step through the options, as a native select does.
+- **Comboboxes** look like a select, closed. A click, Enter, Space or a typed letter opens them
+  as a search box: the options holding what is typed stay (folded with `bevel_i18n::Folder` for
+  `.locale(..)`, those starting with it first), with the count left at the field's end. The
+  arrows move through them, Enter or a click picks, Escape or a click outside keeps the choice.
+  Its texts (`search_hint`, `no_match`, `count`) are English until the app sets them.
 - **Number fields** step with their buttons and with the up and down arrows; typed text is
   read on Enter or when the field loses focus, clamped to the range and rounded to the
   decimals, and text that is not a number keeps the old value. `format` and `parse` take the
@@ -186,6 +192,10 @@ helpers (`hairline_h`, `hairline_v`, `crisp_fill`, `crisp_frame`), and the kit's
 the coverage of each pixel row at fractional scales. For egui's own `Frame`, `Card::frame_for(ui)`
 and `Theme::card_frame_for(ctx)` give a card frame whose outline is one device pixel at the
 current scale (`Card::frame(&kit)` and `Theme::card_frame()` keep a one-point outline).
+
+Text next to an icon or in a bar reads centred when its capitals are, not its box (which keeps
+room for descenders): `paint::cap_centred_top(painter, &galley, center_y)` gives the top to paint
+a one-line galley at, and `paint::cap_height` the height of a font's capitals.
 
 ## Keyboard and screen readers
 

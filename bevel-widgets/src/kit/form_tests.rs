@@ -216,6 +216,7 @@ fn form_controls_keep_their_auto_traits() {
     shared::<Checkbox<'static>>();
     shared::<RadioGroup<'static>>();
     shared::<Select<'static>>();
+    shared::<Combobox<'static>>();
     shared::<TextArea<'static>>();
     shared::<NumberField<'static>>();
 }
@@ -353,4 +354,110 @@ fn a_selects_open_list_is_a_list_box_holding_its_options() {
         node = n.parent();
     }
     assert!(node.is_some(), "the options sit in a list box");
+}
+
+const COUNTRIES: &[&str] = &["Côte d’Ivoire", "Eswatini", "France", "Sweden", "Switzerland"];
+
+#[test]
+fn a_combobox_keeps_the_options_holding_what_is_typed_those_starting_with_it_first() {
+    let folder = bevel_i18n::Folder::new("en");
+    let folded: Vec<_> = COUNTRIES.iter().map(|c| folder.fold(c)).collect();
+    let names = |query: &str| combobox::filter(&folded, query, &folder).into_iter().map(|(i, _)| COUNTRIES[i]).collect::<Vec<_>>();
+    assert_eq!(names("sw"), ["Sweden", "Switzerland", "Eswatini"]);
+    assert_eq!(names("COTE"), ["Côte d’Ivoire"], "accents and case aside");
+    assert_eq!(names(""), COUNTRIES);
+    assert!(names("atlantis").is_empty());
+    let (_, matched) = &combobox::filter(&folded, "wat", &folder)[0];
+    assert_eq!(&COUNTRIES[1][matched.clone().unwrap()], "wat");
+}
+
+#[test]
+fn a_combobox_is_found_by_typing_and_picked_with_enter() {
+    let mut h = harness((4usize, 0usize), |ui, (chosen, changes)| {
+        *changes += usize::from(Combobox::new(chosen, COUNTRIES).name("Country").show(ui).changed());
+    });
+    let field = h.get_by_label("Country");
+    assert_eq!(field.accesskit_node().role(), AkRole::ComboBox);
+    assert_eq!(field.accesskit_node().value().as_deref(), Some("Switzerland"));
+    assert!(h.query_by_label("France").is_none(), "closed at first");
+    h.get_by_label("Country").click();
+    h.run();
+    assert!(h.query_by_label("France").is_some(), "every option, open");
+    h.get_by_label("Type to search").type_text("fra");
+    h.run();
+    assert!(h.query_by_label("Sweden").is_none(), "filtered");
+    h.key_press(Key::Enter);
+    h.run();
+    h.run();
+    assert_eq!(*h.state(), (2, 1));
+    assert!(h.query_by_label("Type to search").is_none(), "closed after the pick");
+    assert!(h.get_by_label("Country").accesskit_node().is_focused(), "the field has the focus back");
+}
+
+#[test]
+fn a_combobox_moves_with_the_arrows_and_escape_keeps_the_choice() {
+    let mut h = harness(0usize, |ui, chosen| {
+        Combobox::new(chosen, COUNTRIES).name("Country").show(ui);
+    });
+    h.get_by_label("Country").click();
+    h.run();
+    h.get_by_label("Type to search").type_text("sw");
+    h.run();
+    h.key_press(Key::ArrowDown);
+    h.run();
+    h.key_press(Key::Escape);
+    h.run();
+    h.run();
+    assert_eq!(*h.state(), 0, "Escape picks nothing");
+    assert!(h.query_by_label("Sweden").is_none());
+    h.get_by_label("Country").click();
+    h.run();
+    h.get_by_label("Type to search").type_text("sw");
+    h.run();
+    h.key_press(Key::ArrowDown);
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(COUNTRIES[*h.state()], "Switzerland", "the second of the starting ones");
+}
+
+#[test]
+fn a_combobox_picks_by_click_says_when_nothing_matches_and_closes_on_a_click_outside() {
+    let mut h = harness((usize::MAX, String::new()), |ui, (chosen, other)| {
+        Field::new(other).hint("Name").id_salt("other").show(ui);
+        Combobox::new(chosen, COUNTRIES).name("Country").placeholder("Pick a country").show(ui);
+    });
+    h.get_by_label("Country").click();
+    h.run();
+    h.get_by_label("Type to search").type_text("atlantis");
+    h.run();
+    assert!(h.query_by_label("No match for “atlantis”").is_some());
+    h.get_by_label("Name").click();
+    h.run();
+    h.run();
+    assert!(h.query_by_label("No match for “atlantis”").is_none(), "closed");
+    assert_eq!(h.state().0, usize::MAX);
+    h.get_by_label("Country").click();
+    h.run();
+    h.get_by_label("Eswatini").click();
+    h.run();
+    h.run();
+    assert_eq!(h.state().0, 1);
+}
+
+#[test]
+fn a_closed_combobox_steps_with_the_arrows_and_a_letter_opens_it_searching() {
+    let mut h = harness(0usize, |ui, chosen| {
+        Combobox::new(chosen, COUNTRIES).name("Country").show(ui);
+    });
+    h.get_by_label("Country").focus();
+    h.run();
+    h.key_press(Key::ArrowDown);
+    h.run();
+    assert_eq!(*h.state(), 1);
+    h.get_by_label("Country").type_text("f");
+    h.run();
+    h.run();
+    assert!(h.query_by_label("France").is_some());
+    assert!(h.query_by_label("Sweden").is_none(), "the letter typed is the search");
 }

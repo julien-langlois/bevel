@@ -730,3 +730,42 @@ fn segments_are_children_of_their_group_and_what_follows_sits_below() {
     let (_, group, next) = *h.state();
     assert!(next.top() >= group.bottom(), "{next:?} overlaps {group:?}");
 }
+
+#[test]
+fn text_centred_by_its_capitals_keeps_their_middle_on_the_line() {
+    let ctx = Context::default();
+    let mut output = ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(300.0, 100.0))), ..Default::default() }, |ui| {
+        let painter = ui.painter();
+        let font = egui::FontId::proportional(14.0);
+        let cap = paint::cap_height(painter, &font);
+        assert!((0.55 * 14.0..0.85 * 14.0).contains(&cap), "{cap}");
+        let galley = painter.layout_no_wrap("Milestones due".to_owned(), font, Color32::WHITE);
+        let center = 50.0;
+        let top = paint::cap_centred_top(painter, &galley, center);
+        // The capitals' middle is on the line.
+        let row = &galley.rows[0];
+        let baseline = top + row.pos.y + row.glyphs[0].pos.y;
+        assert!((baseline - cap / 2.0 - center).abs() < 0.01);
+    });
+    output.textures_delta.clear();
+}
+
+/// `cap_height` is in points: the same at 100 % and 200 % (within a device pixel of rounding),
+/// as egui gives a glyph's ink size in points, its atlas pixels divided by the scale.
+#[test]
+fn a_font_s_cap_height_is_in_points_at_every_scale() {
+    let cap_at = |ppp: f32| {
+        let ctx = Context::default();
+        ctx.set_pixels_per_point(ppp);
+        let mut cap = 0.0;
+        let mut output =
+            ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(300.0, 100.0))), ..Default::default() }, |ui| {
+                cap = paint::cap_height(ui.painter(), &egui::FontId::proportional(14.0));
+            });
+        output.textures_delta.clear();
+        cap
+    };
+    let (one, two) = (cap_at(1.0), cap_at(2.0));
+    assert!((one - two).abs() <= 1.0, "{one} at 100 %, {two} at 200 %");
+    assert!((0.55 * 14.0..0.85 * 14.0).contains(&two), "{two}");
+}
