@@ -3,7 +3,7 @@
 # ships (its `locales/` directory) plus English, Persian and Hindi: each locale's default order,
 # and Chinese pinyin and stroke orders.
 # Needs icu4x-datagen at the version of the icu_collator dependency:
-#   cargo install icu4x-datagen --version 2.3.0 --locked
+#   cargo install icu4x-datagen --version 2.4.0 --locked
 set -eu
 cd "$(dirname "$0")"
 icu4x-datagen --format blob --overwrite --out collation.postcard --deduplication maximal \

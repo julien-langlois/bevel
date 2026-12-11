@@ -118,7 +118,7 @@ The app keeps its `tl!` macro, its language setting (`"auto"` → `I18N.system_l
   `trn_plain`, which writes `0`–`9` without grouping or isolate marks.
 - **CLDR data:** decimal symbols, digits and plural rules (`data/numbers.postcard`, about 10 KB) and
   percent patterns (`data/locales.rs`) cover every CLDR locale; `data/generate.sh` rebuilds both
-  from CLDR. The ICU4X crates are pinned to one minor version (`~2.3`), the one the data is
+  from CLDR. The ICU4X crates are pinned to one minor version (`~2.4`), the one the data is
   generated for. The ICU4X code and data add about 90 KB to a stripped release build and 80 KB to
   wasm.
 - **Formatting region:** `Region` holds how numbers, times and measurements are written, apart

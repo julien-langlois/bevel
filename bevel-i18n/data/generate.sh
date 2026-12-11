@@ -3,7 +3,7 @@
 # locale: 10 KB, of which CLDR's modern-coverage locales alone would be 7 KB. Lookups fall back
 # at run time, so a locale whose data matches its parent's is left out.
 #
-# Needs `cargo install icu4x-datagen --version 2.3.0` (the ICU4X minor version in Cargo.toml)
+# Needs `cargo install icu4x-datagen --version 2.4.0` (the ICU4X minor version in Cargo.toml)
 # and python3. Downloads CLDR's JSON release once into $CACHE.
 set -euo pipefail
 
