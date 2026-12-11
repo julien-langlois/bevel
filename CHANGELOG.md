@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.5] - 2026-12-11
+
+### 🚀 Features
+
+- **widgets**: A combobox finds an option in a long list as it is typed
+- **widgets**: Text can be centred by its capitals, next to an icon or in a bar
+- **i18n**: The system's country and countries' names in every well-covered language
+
+### 🐛 Bug Fixes
+
+- **i18n**: The countries' list holds countries only
+- **i18n**: Bevel-i18n builds with its dependencies at their lowest allowed versions
+
+### 🧪 Tests
+
+- **widgets**: A font's cap height is the same in points at 100 % and 200 %
+
+### 🏗️ Build
+
+- **i18n**: Bevel-i18n runs on ICU4X 2.4, so apps can use crates that need it
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.4...v0.1.5
+
 ## [0.1.4] - 2026-12-09
 
 ### 🚀 Features
