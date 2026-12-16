@@ -31,7 +31,7 @@ pub const TOKYO_NIGHT: Scheme = Scheme {
     ],
 };
 
-/// Catppuccin Mocha: <https://github.com/catppuccin/catppuccin,> after <https://github.com/catppuccin/catppuccin> (MIT).
+/// Catppuccin Mocha: <https://github.com/catppuccin/catppuccin>, after <https://github.com/catppuccin/catppuccin> (MIT).
 pub const CATPPUCCIN_MOCHA: Scheme = Scheme {
     slug: "catppuccin-mocha",
     name: "Catppuccin Mocha",
@@ -205,7 +205,7 @@ pub const ONE_DARK: Scheme = Scheme {
     ],
 };
 
-/// Catppuccin Latte: <https://github.com/catppuccin/catppuccin,> after <https://github.com/catppuccin/catppuccin> (MIT).
+/// Catppuccin Latte: <https://github.com/catppuccin/catppuccin>, after <https://github.com/catppuccin/catppuccin> (MIT).
 pub const CATPPUCCIN_LATTE: Scheme = Scheme {
     slug: "catppuccin-latte",
     name: "Catppuccin Latte",

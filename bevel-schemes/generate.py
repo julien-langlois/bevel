@@ -58,7 +58,8 @@ def read(path):
 
 def link(text):
     """Bare URLs as rustdoc links."""
-    return re.sub(r"(https?://[^\s)>]+)", r"<\1>", text)
+    # Punctuation after a URL ends the sentence, not the link.
+    return re.sub(r"(https?://[^\s)>]*[^\s)>.,;:])", r"<\1>", text)
 
 
 def rust_str(text):
