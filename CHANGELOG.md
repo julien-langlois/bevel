@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.6] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- **theme**: Every text, accent and badge of both themes reads at WCAG AA, on the selection too
+
+### 🧪 Tests
+
+- **theme**: The contrast test covers the selected rail item's surface
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.5...v0.1.6
+
 ## [0.1.5] - 2026-12-11
 
 ### 🚀 Features
