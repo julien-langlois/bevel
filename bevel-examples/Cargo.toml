@@ -9,7 +9,8 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-bevel-theme = { workspace = true, features = ["fonts"] }
+bevel-theme = { workspace = true, features = ["fonts", "schemes"] }
+bevel-schemes = { workspace = true }
 bevel-widgets = { workspace = true }
 bevel-window = { workspace = true, features = ["egui"] }
 egui = { workspace = true }

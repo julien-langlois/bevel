@@ -15,6 +15,7 @@ translation and font plumbing a multilingual interface needs.
 | Crate | What it gives | |
 | --- | --- | --- |
 | [`bevel-theme`](bevel-theme) | Design tokens in dark and light (surfaces, text, accent, status tones, radii, spacing), applied to an egui context in one call; `Chip` badges; styles for the bevel-widgets buttons; optional embedded Inter and JetBrains Mono. | [![](https://img.shields.io/crates/v/bevel-theme.svg)](https://crates.io/crates/bevel-theme) [![](https://img.shields.io/docsrs/bevel-theme)](https://docs.rs/bevel-theme) |
+| [`bevel-schemes`](bevel-schemes) | Well-known colour schemes (Tokyo Night, Catppuccin, Nord, Dracula, Gruvbox, Rosé Pine, One Dark, Solarized) as their published base16 palettes, verbatim; `bevel-theme` turns one into a theme that reads at WCAG AA. Data only, `no_std`. | [![](https://img.shields.io/crates/v/bevel-schemes.svg)](https://crates.io/crates/bevel-schemes) [![](https://img.shields.io/docsrs/bevel-schemes)](https://docs.rs/bevel-schemes) |
 | [`bevel-widgets`](bevel-widgets) | Controls with app-supplied styles: a ready-to-use kit (buttons, switch, segmented control, badges, bars, figure tiles, callouts, form controls: fields, check boxes, radio groups, selects, number fields…, and tabs, list rows, menus, dialogs, toasts…, crisp at fractional scales), icon buttons, tabs, panes and rails, splits and resize handles, panel docking, a UI font stack with per-script fallback, localized number fields; screenshot tests per language. | [![](https://img.shields.io/crates/v/bevel-widgets.svg)](https://crates.io/crates/bevel-widgets) [![](https://img.shields.io/docsrs/bevel-widgets)](https://docs.rs/bevel-widgets) |
 | [`bevel-window`](bevel-window) | Who draws the window frame on each desktop (macOS, Windows, X11, Wayland with or without server-side decorations), the app's own strip as a title bar, edge resizing, and one window per document. | [![](https://img.shields.io/crates/v/bevel-window.svg)](https://crates.io/crates/bevel-window) [![](https://img.shields.io/docsrs/bevel-window)](https://docs.rs/bevel-window) |
 | [`bevel-i18n`](bevel-i18n) | Translation lookup with fallback, CLDR plurals and number formats, the system locale and region, search folding and locale sorting, on ICU4X. | [![](https://img.shields.io/crates/v/bevel-i18n.svg)](https://crates.io/crates/bevel-i18n) [![](https://img.shields.io/docsrs/bevel-i18n)](https://docs.rs/bevel-i18n) |
@@ -60,6 +61,7 @@ the API documentation is on docs.rs.
 | --- | --- | --- | --- |
 | `bevel-theme` | `widgets` | yes | Styles for bevel-widgets' icon buttons. |
 | | `fonts` | | Inter and JetBrains Mono, embedded (about 1.5 MB). |
+| | `schemes` | | `Theme::from_scheme`: themes from bevel-schemes' palettes, adjusted to WCAG AA. |
 | `bevel-widgets` | `serde` | | Saving and loading docking layouts. |
 | | `native-windows` | | Floating panels in their own OS windows (egui viewports). |
 | | `system_fonts` | | Installed fonts for characters the app's faces lack (desktop). |
@@ -70,7 +72,7 @@ the API documentation is on docs.rs.
 | `bevel-i18n` | `collate` | | Locale sorting, with ICU4X collation data embedded (about 1 MB). |
 | `bevel-fonts-build` | `subset` | | Cutting faces to the app's characters (for `[build-dependencies]` only). |
 
-`bevel-theme`, `bevel-widgets`, `bevel-window` and `bevel-i18n` also build for
+`bevel-theme`, `bevel-schemes`, `bevel-widgets`, `bevel-window` and `bevel-i18n` also build for
 `wasm32-unknown-unknown`.
 
 ## Minimum supported Rust version
@@ -99,12 +101,15 @@ Licensed under either of
 
 at your option. [NOTICE](NOTICE) carries the attributions of the forked code.
 
-Two crates also ship material under its own license:
+Three crates also ship material under its own license:
 
 - `bevel-theme`: the Inter and JetBrains Mono fonts, under the
   [SIL Open Font License 1.1](bevel-theme/fonts/Inter-OFL.txt).
 - `bevel-i18n`: number, plural and collation data generated from CLDR, under the
   [Unicode License v3](https://www.unicode.org/license.txt).
+- `bevel-schemes`: colour palettes from
+  [tinted-theming/schemes](https://github.com/tinted-theming/schemes) and the projects they
+  follow, under the MIT license ([data/LICENSE-tinted-theming](bevel-schemes/data/LICENSE-tinted-theming)).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion
 in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above,

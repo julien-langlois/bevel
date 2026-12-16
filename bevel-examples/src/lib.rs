@@ -310,3 +310,15 @@ fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, tint: Color32) {
 fn semicircle(center: egui::Pos2, radius: f32) -> Vec<egui::Pos2> {
     (0..=16).map(|k| center + Vec2::angled(-std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 16.0) * radius).collect()
 }
+
+// ANCHOR: schemes
+/// The theme an app saved as `slug`: a well-known scheme, else bevel's own dark theme.
+pub fn theme_for(slug: &str) -> Theme {
+    bevel_schemes::by_slug(slug).map(Theme::from_scheme).unwrap_or_else(Theme::dark)
+}
+
+/// The names to offer, dark schemes first.
+pub fn scheme_names() -> Vec<&'static str> {
+    bevel_schemes::ALL.iter().map(|s| s.name).collect()
+}
+// ANCHOR_END: schemes
