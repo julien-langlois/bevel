@@ -18,6 +18,7 @@ authors = ["Julien Langlois"]
 # The crates share one version: cargo-release bumps every line here with it (release.toml).
 bevel-fonts-build = { version = "0.1.6", path = "bevel-fonts-build" }
 bevel-i18n = { version = "0.1.6", path = "bevel-i18n" }
+bevel-schemes = { version = "0.1.6", path = "bevel-schemes" }
 bevel-theme = { version = "0.1.6", path = "bevel-theme" }
 bevel-widgets = { version = "0.1.6", path = "bevel-widgets" }
 bevel-window = { version = "0.1.6", path = "bevel-window" }

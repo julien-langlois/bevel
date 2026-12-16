@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | `bevel-theme` | `widgets` | yes | Styles for bevel-widgets' icon buttons |
 | | `fonts` | | Inter and JetBrains Mono, embedded (about 1.5 MB) |
+| | `schemes` | | `Theme::from_scheme`, with bevel-schemes' palettes |
 | `bevel-widgets` | `serde` | | Saving and loading docking layouts |
 | | `native-windows` | | Floating panels in their own OS windows (egui viewports) |
 | | `system_fonts` | | Installed fonts for characters the app's faces lack (desktop) |
@@ -23,6 +24,7 @@ Every feature is checked on its own in CI.
 | | Linux (X11, Wayland) | macOS | Windows | Web (wasm32) |
 | --- | --- | --- | --- | --- |
 | `bevel-theme` | ✓ | ✓ | ✓ | ✓ |
+| `bevel-schemes` | ✓ | ✓ | ✓ | ✓ (`no_std`) |
 | `bevel-widgets` | ✓ | ✓ | ✓ | ✓ (served fonts; no system fonts) |
 | `bevel-window` | ✓ (Wayland probe) | ✓ (`sync_movable`) | ✓ | builds |
 | `bevel-i18n` | ✓ | ✓ (Apple locale) | ✓ (registry) | ✓ (browser locale) |

@@ -22,8 +22,12 @@ or the [MIT license](https://github.com/julien-langlois/bevel/blob/main/LICENSE-
 option. The [NOTICE](https://github.com/julien-langlois/bevel/blob/main/NOTICE) file carries
 the attributions of the forked code.
 
-Two crates also ship material under its own license:
+Three crates also ship material under its own license:
 
 - `bevel-theme`: the Inter and JetBrains Mono fonts, under the SIL Open Font License 1.1;
 - `bevel-i18n`: number, plural and collation data generated from CLDR, under the
-  [Unicode License v3](https://www.unicode.org/license.txt).
+  [Unicode License v3](https://www.unicode.org/license.txt);
+- `bevel-schemes`: colour palettes from
+  [tinted-theming/schemes](https://github.com/tinted-theming/schemes) and the projects they
+  follow (Tokyo Night, Catppuccin, Nord, Dracula, Gruvbox, Rosé Pine, One Dark, Solarized),
+  all under the MIT license.

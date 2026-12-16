@@ -38,6 +38,10 @@ theme.apply(ctx);
 
 `panel_frame`, `content_frame` and `card_frame` give `egui::Frame`s in the theme's surfaces.
 
+Beyond dark and light, `Theme::from_scheme` (feature `schemes`) makes a theme from a
+well-known colour scheme (Nord, Dracula, Catppuccin…), adjusted to read at AA: see
+[Colour schemes](schemes.md).
+
 ## Chips
 
 A `Chip` is a small rounded label in a status tone: badges, tags, states. Tones are named by
