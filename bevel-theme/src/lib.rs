@@ -392,8 +392,15 @@ mod tests {
                     failures.push(format!("{:?} {what}: {ratio:.2}", theme.mode));
                 }
             };
-            let surfaces =
-                [("chrome", p.chrome), ("rail", p.rail), ("panel", p.panel), ("content", p.content), ("raised", p.raised), ("input", p.input)];
+            let surfaces = [
+                ("chrome", p.chrome),
+                ("rail", p.rail),
+                ("panel", p.panel),
+                ("content", p.content),
+                ("raised", p.raised),
+                ("input", p.input),
+                ("rail_active", p.rail_active),
+            ];
             let texts = [("text", p.text), ("text_secondary", p.text_secondary), ("text_muted", p.text_muted), ("accent", p.accent)];
             let lists = [("content", p.content), ("panel", p.panel), ("raised", p.raised)];
             for (s, bg) in surfaces {
