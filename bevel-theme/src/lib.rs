@@ -167,10 +167,10 @@ impl Theme {
                 border_soft: rgb(0x2e2e2e),
                 text: rgb(0xececec),
                 text_secondary: rgb(0xb8b8b8),
-                text_muted: rgb(0x929292),
-                accent: rgb(0x3ba2ff),
+                text_muted: rgb(0xa8a8a8),
+                accent: rgb(0x5cb0ff),
                 accent_fill: rgb(0x0b6fc6),
-                selection: tint(0x3ba2ff, 38),
+                selection: tint(0x5cb0ff, 28),
                 rail_active: rgb(0x2f3a47),
             },
             tones: Tones {
@@ -205,9 +205,9 @@ impl Theme {
                 text: rgb(0x1c1c1c),
                 text_secondary: rgb(0x474747),
                 text_muted: rgb(0x666666),
-                accent: rgb(0x0b6fc6),
-                accent_fill: rgb(0x0b6fc6),
-                selection: tint(0x0b6fc6, 23),
+                accent: rgb(0x0a65b5),
+                accent_fill: rgb(0x0a65b5),
+                selection: tint(0x0a65b5, 23),
                 rail_active: rgb(0xe1ebf6),
             },
             tones: Tones {
@@ -369,18 +369,68 @@ mod tests {
         (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
     }
 
+    /// `over` (a translucent tint) composited on the opaque `under`.
+    fn blend(over: Color32, under: Color32) -> Color32 {
+        let [r, g, b, a] = over.to_srgba_unmultiplied();
+        let a = f32::from(a) / 255.0;
+        let mix = |o: u8, u: u8| (f32::from(o) * a + f32::from(u) * (1.0 - a)).round() as u8;
+        Color32::from_rgb(mix(r, under.r()), mix(g, under.g()), mix(b, under.b()))
+    }
+
+    /// Every text color reads at WCAG AA (4.5:1) on every surface, and on the selection
+    /// highlight over the surfaces lists and tables lie on; every tone reads as a badge
+    /// on those surfaces; white reads on the accent fill.
     #[test]
-    fn text_meets_contrast_on_every_surface() {
+    fn text_and_tones_read_at_aa_in_both_themes() {
+        let mut failures = Vec::new();
         for theme in [Theme::dark(), Theme::light()] {
             let p = theme.palette;
-            for surface in [p.panel, p.content, p.chrome, p.rail] {
-                for (name, text) in [("text", p.text), ("secondary", p.text_secondary), ("muted", p.text_muted)] {
-                    let ratio = contrast(text, surface);
-                    assert!(ratio >= 4.5, "{:?} {name} on {surface:?}: {ratio:.2}", theme.mode);
+            let t = theme.tones;
+            let mut check = |what: String, fg: Color32, bg: Color32| {
+                let ratio = contrast(fg, bg);
+                if ratio < 4.5 {
+                    failures.push(format!("{:?} {what}: {ratio:.2}", theme.mode));
+                }
+            };
+            let surfaces = [
+                ("chrome", p.chrome),
+                ("rail", p.rail),
+                ("panel", p.panel),
+                ("content", p.content),
+                ("raised", p.raised),
+                ("input", p.input),
+                ("rail_active", p.rail_active),
+            ];
+            let texts = [("text", p.text), ("text_secondary", p.text_secondary), ("text_muted", p.text_muted), ("accent", p.accent)];
+            let lists = [("content", p.content), ("panel", p.panel), ("raised", p.raised)];
+            for (s, bg) in surfaces {
+                for (n, fg) in texts {
+                    check(format!("{n} on {s}"), fg, bg);
                 }
             }
-            assert!(contrast(Color32::WHITE, p.accent_fill) >= 4.5, "{:?} button text", theme.mode);
+            for (s, bg) in lists {
+                for (n, fg) in texts {
+                    check(format!("{n} on the selection over {s}"), fg, blend(p.selection, bg));
+                }
+            }
+            let tones = [
+                ("green", t.green),
+                ("purple", t.purple),
+                ("red", t.red),
+                ("amber", t.amber),
+                ("teal", t.teal),
+                ("gray", t.gray),
+                ("blue", t.blue),
+                ("orange", t.orange),
+            ];
+            for (s, bg) in lists {
+                for (n, tone) in tones {
+                    check(format!("{n} badge on {s}"), tone.fg, blend(tone.bg, bg));
+                }
+            }
+            check("white on accent_fill".into(), Color32::WHITE, p.accent_fill);
         }
+        assert!(failures.is_empty(), "below WCAG AA (4.5:1):\n{}", failures.join("\n"));
     }
 
     #[cfg(feature = "widgets")]
