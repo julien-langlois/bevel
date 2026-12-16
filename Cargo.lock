@@ -146,7 +146,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bevel-examples"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bevel-schemes",
  "bevel-theme",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "bevel-fonts-build"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bevel-fonts-build-consumer",
  "skera",
@@ -169,14 +169,14 @@ dependencies = [
 
 [[package]]
 name = "bevel-fonts-build-consumer"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bevel-fonts-build",
 ]
 
 [[package]]
 name = "bevel-i18n"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "fixed_decimal",
  "icu_collator",
@@ -199,11 +199,11 @@ dependencies = [
 
 [[package]]
 name = "bevel-schemes"
-version = "0.1.6"
+version = "0.1.7"
 
 [[package]]
 name = "bevel-theme"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bevel-schemes",
  "bevel-widgets",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "bevel-widgets"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bevel-fonts-build",
  "bevel-i18n",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "bevel-window"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "egui",
  "objc2 0.6.5",

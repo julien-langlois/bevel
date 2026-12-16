@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.7] - 2026-12-16
+
+### 🚀 Features
+
+- **theme**: Well-known colour schemes as themes that read at WCAG AA, in the new bevel-schemes crate
+
+### 🐛 Bug Fixes
+
+- **schemes**: Authors' links in the docs stop before the punctuation that follows them
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.6...v0.1.7
+
 ## [0.1.6] - 2026-12-16
 
 ### 🐛 Bug Fixes
