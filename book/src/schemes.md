@@ -37,7 +37,9 @@ So the conversion:
 - takes its **hues**: `base0D` (blue) is the accent; each status tone takes the scheme's
   accent nearest in hue, since a slot's name is not its colour (Tokyo Night's `base08`,
   "red", is lavender), or a colour of that hue in the scheme's lightness and colourfulness
-  when the scheme has none;
+  when the scheme has none. Each accent stands for one tone at most, and two tones that
+  would still look alike once readable are pulled apart, so the series of a chart never
+  share a colour;
 - makes each colour drawn as **text** (the three text levels, the accent, each tone's text)
   lighter or darker, keeping its hue and its colourfulness, until it reads at 4.5:1 on every
   surface it may lie on, the selection included: a green stays green, never a grey-green;
