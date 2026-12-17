@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.9] - 2026-12-17
+
+### 🐛 Bug Fixes
+
+- **theme**: No two status tones of a colour scheme share a colour
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.8...v0.1.9
+
 ## [0.1.8] - 2026-12-17
 
 ### 🚀 Features
