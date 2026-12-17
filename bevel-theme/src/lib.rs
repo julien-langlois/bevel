@@ -23,6 +23,7 @@ mod chip;
 pub mod contrast;
 #[cfg(feature = "fonts")]
 pub mod fonts;
+mod roles;
 #[cfg(feature = "schemes")]
 mod scheme;
 

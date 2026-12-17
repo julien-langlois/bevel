@@ -2,18 +2,22 @@
 //!
 //! A scheme's background and its foreground give the surfaces (a little darker for the
 //! chrome, a little lighter for raised panels, on a dark scheme; the reverse on a light one),
-//! so the theme keeps the scheme's ground. Its blue is the accent and its accents the status
-//! tones. Then every colour drawn as text (the three text colours, the accent, each tone's
-//! text) is moved toward the text colour, in small steps, until it reads at WCAG AA on every
-//! surface it may lie on, the selection included; white text on the accent fill too. Most
-//! published palettes need it somewhere: comments and some accents are made for code, not
-//! for small text on panels. The scheme's own colours are never changed: `bevel-schemes`
-//! keeps them as published.
+//! so the theme keeps the scheme's ground. Its blue (`base0D`) is the accent. Each status
+//! tone takes the scheme's accent nearest in hue (a red slot is not always red: Tokyo
+//! Night's is lavender), or a colour of that hue in the scheme's lightness and
+//! colourfulness when it has none.
+//!
+//! Then every colour drawn as text (the three text colours, the accent, each tone's text)
+//! is made lighter or darker, its hue and colourfulness kept, until it reads at WCAG AA on
+//! every surface it may lie on, the selection included; white text on the accent fill too.
+//! Most published palettes need it somewhere: comments and some accents are made for code,
+//! not for small text on panels. The scheme's own colours are never changed:
+//! `bevel-schemes` keeps them as published.
 
 use bevel_schemes::{Rgb, Scheme, Variant};
 use egui::Color32;
 
-use crate::contrast::{AA, mix, over, readable};
+use crate::contrast::{AA, from_oklch, mix, oklch, over, readable_hue};
 use crate::{Mode, Palette, Theme, Tone, Tones};
 
 fn color(rgb: Rgb) -> Color32 {
@@ -65,61 +69,123 @@ impl Theme {
         let lists = [content, panel, raised];
         let mut grounds = surfaces.to_vec();
         grounds.extend(lists.iter().map(|&s| over(selection, s)));
-        let extreme = if dark { Color32::WHITE } else { Color32::BLACK };
-        let text = readable(fg, &grounds, extreme, AA);
-        let text_secondary = readable(color(scheme.foreground_alt()), &grounds, text, AA);
-        let text_muted = readable(color(scheme.comment()), &grounds, text, AA);
-        let accent = readable(hue, &grounds, text, AA);
+        // Each colour keeps its hue and its colourfulness, made lighter or darker until it
+        // reads: a comment stays the scheme's blue-grey, a green stays green.
+        let text = readable_hue(fg, &grounds, AA);
+        let text_secondary = readable_hue(color(scheme.foreground_alt()), &grounds, AA);
+        let text_muted = readable_hue(color(scheme.comment()), &grounds, AA);
+        let accent = readable_hue(hue, &grounds, AA);
         // White button text on it.
-        let accent_fill = readable(hue, &[Color32::WHITE], Color32::BLACK, AA);
+        let accent_fill = readable_hue(hue, &[Color32::WHITE], AA);
 
-        // A tone: a tint of its hue under its text (opaque and pale on a light scheme), the
-        // text readable on the tint over each surface and on the bare surfaces.
-        let tone = |hue: Color32, alpha: u8| {
-            let tone_bg = if dark { tint(hue, alpha) } else { mix(panel, hue, 0.14) };
-            let mut on: Vec<Color32> = lists.iter().map(|&s| over(tone_bg, s)).collect();
-            on.extend(lists);
-            Tone { bg: tone_bg, fg: readable(hue, &on, text, AA) }
+        let palette = Palette {
+            chrome,
+            rail,
+            panel,
+            content,
+            raised,
+            input,
+            border,
+            border_soft,
+            text,
+            text_secondary,
+            text_muted,
+            accent,
+            accent_fill,
+            selection,
+            rail_active,
         };
-        let gray = if dark {
-            let bg = tint(fg, 15);
+        let mode = if dark { Mode::Dark } else { Mode::Light };
+        // The tones are made by `Theme::tone`, from the scheme's accents chosen by hue: a
+        // scheme's red slot is not always red (Tokyo Night's is lavender).
+        let shell = Theme { mode, palette, ..base };
+        let accents = &scheme.base[8..];
+        let tone = |target: f32| shell.tone(by_hue(accents, target));
+        let gray = {
+            let hue = color(scheme.foreground_alt());
+            let bg = if dark { tint(fg, 15) } else { mix(panel, fg, 0.08) };
             let mut on: Vec<Color32> = lists.iter().map(|&s| over(bg, s)).collect();
             on.extend(lists);
-            Tone { bg, fg: readable(color(scheme.foreground_alt()), &on, text, AA) }
-        } else {
-            tone(color(scheme.foreground_alt()), 0)
+            Tone { bg, fg: readable_hue(hue, &on, AA) }
+        };
+        let tones = Tones {
+            green: tone(GREEN),
+            purple: tone(PURPLE),
+            red: tone(RED),
+            amber: tone(AMBER),
+            teal: tone(TEAL),
+            gray,
+            blue: tone(BLUE),
+            orange: tone(ORANGE),
         };
 
-        Theme {
-            mode: if dark { Mode::Dark } else { Mode::Light },
-            palette: Palette {
-                chrome,
-                rail,
-                panel,
-                content,
-                raised,
-                input,
-                border,
-                border_soft,
-                text,
-                text_secondary,
-                text_muted,
-                accent,
-                accent_fill,
-                selection,
-                rail_active,
-            },
-            tones: Tones {
-                green: tone(color(scheme.green()), 41),
-                purple: tone(color(scheme.purple()), 46),
-                red: tone(color(scheme.red()), 41),
-                amber: tone(color(scheme.yellow()), 41),
-                teal: tone(color(scheme.cyan()), 38),
-                gray,
-                blue: tone(hue, 41),
-                orange: tone(color(scheme.orange()), 41),
-            },
-            ..base
+        Theme { tones, ..shell }
+    }
+}
+
+// Where each tone sits on the OKLCH hue wheel, in degrees.
+const RED: f32 = 25.0;
+const ORANGE: f32 = 55.0;
+const AMBER: f32 = 85.0;
+const GREEN: f32 = 140.0;
+const TEAL: f32 = 190.0;
+const BLUE: f32 = 250.0;
+const PURPLE: f32 = 305.0;
+
+/// How far from a tone's hue an accent may be and still stand for it.
+const NEAR: f32 = 30.0;
+
+/// The accent of `accents` closest in hue to `target` (greys left out); when none is near
+/// enough, a colour of that hue as light and as colourful as the scheme's accents.
+fn by_hue(accents: &[Rgb], target: f32) -> Color32 {
+    let distance = |h: f32| {
+        let d = (h - target).rem_euclid(360.0);
+        d.min(360.0 - d)
+    };
+    let colours: Vec<(Color32, f32, f32, f32)> = accents
+        .iter()
+        .map(|&rgb| {
+            let c = color(rgb);
+            let (l, chroma, h) = oklch(c);
+            (c, l, chroma, h)
+        })
+        .filter(|&(_, _, chroma, _)| chroma >= 0.04)
+        .collect();
+    let nearest = colours.iter().min_by(|a, b| distance(a.3).total_cmp(&distance(b.3)));
+    match nearest {
+        Some(&(c, _, _, h)) if distance(h) <= NEAR => c,
+        _ => {
+            let n = colours.len().max(1) as f32;
+            let l = colours.iter().map(|c| c.1).sum::<f32>() / n;
+            let chroma = colours.iter().map(|c| c.2).sum::<f32>() / n;
+            from_oklch(if colours.is_empty() { 0.7 } else { l }, if colours.is_empty() { 0.12 } else { chroma }, target)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contrast::hue;
+
+    #[test]
+    fn every_tone_has_its_hue_and_stays_a_colour() {
+        for scheme in bevel_schemes::ALL {
+            let t = Theme::from_scheme(scheme).tones;
+            for (name, tone, target) in [
+                ("red", t.red, RED),
+                ("orange", t.orange, ORANGE),
+                ("amber", t.amber, AMBER),
+                ("green", t.green, GREEN),
+                ("teal", t.teal, TEAL),
+                ("blue", t.blue, BLUE),
+                ("purple", t.purple, PURPLE),
+            ] {
+                let (h, chroma) = hue(tone.fg);
+                let d = (h - target).rem_euclid(360.0);
+                assert!(d.min(360.0 - d) <= NEAR + 8.0, "{} {name}: hue {h:.0}, wants {target}", scheme.name);
+                assert!(chroma >= 0.04, "{} {name}: chroma {chroma:.3}, greyed", scheme.name);
+            }
         }
     }
 }

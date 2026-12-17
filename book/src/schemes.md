@@ -34,14 +34,17 @@ So the conversion:
 - keeps the scheme's **ground**: the content surface is its background, and the other
   surfaces are taken from it toward its text (or toward black for the chrome and the fields
   of a dark scheme, white for the panels of a light one);
-- takes its **hues**: `base0D` (blue) is the accent, the other accents the status tones;
-- moves each colour drawn as **text** (the three text levels, the accent, each tone's text)
-  toward the text colour, in 5 % steps, until it reads at 4.5:1 on every surface it may lie
-  on, the selection included: as close to its own hue as legibility allows;
+- takes its **hues**: `base0D` (blue) is the accent; each status tone takes the scheme's
+  accent nearest in hue, since a slot's name is not its colour (Tokyo Night's `base08`,
+  "red", is lavender), or a colour of that hue in the scheme's lightness and colourfulness
+  when the scheme has none;
+- makes each colour drawn as **text** (the three text levels, the accent, each tone's text)
+  lighter or darker, keeping its hue and its colourfulness, until it reads at 4.5:1 on every
+  surface it may lie on, the selection included: a green stays green, never a grey-green;
 - darkens the **accent fill** until white button text reads on it.
 
-`bevel_theme::contrast` does the measuring (`ratio`, `readable`, `over` for a tint on a
-surface), and is public for an app's own colours. `bevel-theme`'s tests run the contrast
+The same adjustment serves an app's own colours on any theme, see
+[Your own colours](theme.md#your-own-colours); `bevel_theme::contrast` does the measuring. `bevel-theme`'s tests run the contrast
 check on every scheme's theme, so a new scheme or a change to the conversion can't ship
 below AA.
 
