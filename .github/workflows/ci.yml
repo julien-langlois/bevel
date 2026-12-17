@@ -260,6 +260,4 @@ jobs:
       - if: steps.published.outputs.yes == 'true'
         uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
         with:
-          # bevel-schemes: new in 0.1.7, nothing on crates.io to compare against yet; drop it
-          # from this list once 0.1.7 is out.
-          exclude: bevel-fonts-build-consumer,bevel-schemes
+          exclude: bevel-fonts-build-consumer
