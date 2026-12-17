@@ -52,28 +52,39 @@ pub fn readable(fg: Color32, backgrounds: &[Color32], toward: Color32, min: f32)
 }
 
 /// `fg` with its hue and as much of its colourfulness as the screen can show, made lighter
-/// or darker (away from `backgrounds`) until it reads at `min` on every one of them. Unlike
-/// [`readable`], which mixes in another colour and so greys it, a green stays a clear
-/// green. `fg` itself when it already reads; white or black when nothing in between does.
+/// or darker until it reads at `min` on every one of `backgrounds`: of the two, the one
+/// that changes it least. Unlike [`readable`], which mixes in another colour and so greys
+/// it, a green stays a clear green. `fg` itself when it already reads; when nothing reads
+/// on all of them, white or black, whichever reads best on the worst of them.
 pub fn readable_hue(fg: Color32, backgrounds: &[Color32], min: f32) -> Color32 {
     let fg = Color32::from_rgb(fg.r(), fg.g(), fg.b());
-    let reads = |c: Color32| backgrounds.iter().all(|&bg| ratio(c, bg) >= min);
-    if reads(fg) || backgrounds.is_empty() {
+    let worst = |c: Color32| backgrounds.iter().map(|&bg| ratio(c, bg)).fold(f32::MAX, f32::min);
+    if backgrounds.is_empty() || worst(fg) >= min {
         return fg;
     }
-    // Away from the grounds: lighter on dark ones, darker on light ones.
-    let mean = backgrounds.iter().map(|&bg| luminance(bg)).sum::<f32>() / backgrounds.len() as f32;
-    let lighter = mean < 0.18;
     let (l, c, h) = oklch(fg);
-    let mut step = l;
-    loop {
-        step += if lighter { 0.005 } else { -0.005 };
-        if !(0.0..=1.0).contains(&step) {
-            return if lighter { Color32::WHITE } else { Color32::BLACK };
+    // The first step that reads, going one way: how far it went, and the colour.
+    let search = |delta: f32| {
+        (1..=200).map(|k| l + delta * k as f32).take_while(|step| (0.0..=1.0).contains(step)).find_map(|step| {
+            let candidate = from_oklch(step, c, h);
+            (worst(candidate) >= min).then_some(((step - l).abs(), candidate))
+        })
+    };
+    match (search(0.005), search(-0.005)) {
+        (Some(up), Some(down)) => {
+            if up.0 <= down.0 {
+                up.1
+            } else {
+                down.1
+            }
         }
-        let candidate = from_oklch(step, c, h);
-        if reads(candidate) {
-            return candidate;
+        (Some((_, found)), None) | (None, Some((_, found))) => found,
+        (None, None) => {
+            if worst(Color32::WHITE) >= worst(Color32::BLACK) {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            }
         }
     }
 }
@@ -193,6 +204,25 @@ mod tests {
         let made = readable_hue(comment, &[ground], AA);
         assert!(ratio(made, ground) >= AA);
         assert!(luminance(made) > luminance(comment));
+    }
+
+    #[test]
+    fn readable_hue_finds_the_way_that_reads_on_every_ground() {
+        // Mostly just below mid-grey, one just above: black reads on all four, white fails
+        // on the brighter one. Their mean alone would have sent the search toward white.
+        let grey = |v: u8| Color32::from_gray(v);
+        let grounds = [grey(0x75), grey(0x75), grey(0x75), grey(0x77)];
+        let made = readable_hue(grey(0x60), &grounds, AA);
+        for g in grounds {
+            assert!(ratio(made, g) >= AA, "{made:?} on {g:?}: {:.2}", ratio(made, g));
+        }
+    }
+
+    #[test]
+    fn readable_hue_falls_back_to_the_extreme_that_reads_best() {
+        // Nothing reads at 7:1 on both black and white (a mid grey peaks at 4.58:1).
+        let made = readable_hue(Color32::from_rgb(0x80, 0x40, 0x40), &[Color32::BLACK, Color32::WHITE], 7.0);
+        assert!(made == Color32::WHITE || made == Color32::BLACK);
     }
 
     #[test]
