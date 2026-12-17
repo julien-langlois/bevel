@@ -89,6 +89,16 @@ pub fn readable_hue(fg: Color32, backgrounds: &[Color32], min: f32) -> Color32 {
     }
 }
 
+/// How far apart two colours look, in OKLab: 0 for the same, about 0.02 for the least
+/// difference an eye catches; 0.04 tells two series of a chart apart.
+pub fn apart(a: Color32, b: Color32) -> f32 {
+    let (la, ca, ha) = oklch(a);
+    let (lb, cb, hb) = oklch(b);
+    let (a1, b1) = (ca * ha.to_radians().cos(), ca * ha.to_radians().sin());
+    let (a2, b2) = (cb * hb.to_radians().cos(), cb * hb.to_radians().sin());
+    ((la - lb).powi(2) + (a1 - a2).powi(2) + (b1 - b2).powi(2)).sqrt()
+}
+
 /// The OKLCH hue of `c` in degrees (0–360), and its chroma (0 for a grey).
 pub fn hue(c: Color32) -> (f32, f32) {
     let (_, chroma, h) = oklch(c);

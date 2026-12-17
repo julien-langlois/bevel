@@ -17,7 +17,7 @@
 use bevel_schemes::{Rgb, Scheme, Variant};
 use egui::Color32;
 
-use crate::contrast::{AA, from_oklch, mix, oklch, over, readable_hue};
+use crate::contrast::{AA, apart, from_oklch, mix, oklch, over, readable_hue};
 use crate::{Mode, Palette, Theme, Tone, Tones};
 
 fn color(rgb: Rgb) -> Color32 {
@@ -99,8 +99,21 @@ impl Theme {
         // The tones are made by `Theme::tone`, from the scheme's accents chosen by hue: a
         // scheme's red slot is not always red (Tokyo Night's is lavender).
         let shell = Theme { mode, palette, ..base };
-        let accents = &scheme.base[8..];
-        let tone = |target: f32| shell.tone(by_hue(accents, target));
+        let targets = [RED, ORANGE, AMBER, GREEN, TEAL, BLUE, PURPLE];
+        let mut hues = by_hue(&scheme.base[8..], targets);
+        // Two accents close in hue may meet once made readable (Nord's frost blues, for
+        // teal and blue): the one farther from its own hue is then made at that hue.
+        for _ in 0..targets.len() {
+            let made = hues.map(|h| shell.tone(h).fg);
+            let close = (0..hues.len()).flat_map(|i| (i + 1..hues.len()).map(move |j| (i, j))).find(|&(i, j)| apart(made[i], made[j]) < DISTINCT);
+            let Some((i, j)) = close else { break };
+            let off = |k: usize| off_hue(hues[k], targets[k]);
+            let k = if off(i) >= off(j) { i } else { j };
+            let (l, chroma, _) = oklch(hues[k]);
+            hues[k] = from_oklch(l, chroma, targets[k]);
+        }
+        let [red, orange, amber, green, teal, blue, purple] = hues;
+        let tone = |hue: Color32| shell.tone(hue);
         let gray = {
             let hue = color(scheme.foreground_alt());
             let bg = if dark { tint(fg, 15) } else { mix(panel, fg, 0.08) };
@@ -109,14 +122,14 @@ impl Theme {
             Tone { bg, fg: readable_hue(hue, &on, AA) }
         };
         let tones = Tones {
-            green: tone(GREEN),
-            purple: tone(PURPLE),
-            red: tone(RED),
-            amber: tone(AMBER),
-            teal: tone(TEAL),
+            green: tone(green),
+            purple: tone(purple),
+            red: tone(red),
+            amber: tone(amber),
+            teal: tone(teal),
             gray,
-            blue: tone(BLUE),
-            orange: tone(ORANGE),
+            blue: tone(blue),
+            orange: tone(orange),
         };
 
         Theme { tones, ..shell }
@@ -132,16 +145,24 @@ const TEAL: f32 = 190.0;
 const BLUE: f32 = 250.0;
 const PURPLE: f32 = 305.0;
 
+/// How far apart (OKLab) two tones' texts must be to tell them apart in a chart.
+const DISTINCT: f32 = 0.04;
+
+/// How far `colour` is from the hue `target`, in degrees.
+fn off_hue(colour: Color32, target: f32) -> f32 {
+    let d = (oklch(colour).2 - target).rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
 /// How far from a tone's hue an accent may be and still stand for it.
 const NEAR: f32 = 30.0;
 
-/// The accent of `accents` closest in hue to `target` (greys left out); when none is near
-/// enough, a colour of that hue as light and as colourful as the scheme's accents.
-fn by_hue(accents: &[Rgb], target: f32) -> Color32 {
-    let distance = |h: f32| {
-        let d = (h - target).rem_euclid(360.0);
-        d.min(360.0 - d)
-    };
+/// For each of `targets` (hues in degrees), an accent of `accents` near it in hue (greys
+/// left out), each accent standing for one tone at most: the closest pairs are matched
+/// first, so two tones never share a colour (Dracula's orange is near both amber and
+/// orange: it goes to orange). A tone left without one gets a colour of its hue, as light
+/// and as colourful as the scheme's accents.
+fn by_hue<const N: usize>(accents: &[Rgb], targets: [f32; N]) -> [Color32; N] {
     let colours: Vec<(Color32, f32, f32, f32)> = accents
         .iter()
         .map(|&rgb| {
@@ -151,22 +172,56 @@ fn by_hue(accents: &[Rgb], target: f32) -> Color32 {
         })
         .filter(|&(_, _, chroma, _)| chroma >= 0.04)
         .collect();
-    let nearest = colours.iter().min_by(|a, b| distance(a.3).total_cmp(&distance(b.3)));
-    match nearest {
-        Some(&(c, _, _, h)) if distance(h) <= NEAR => c,
-        _ => {
-            let n = colours.len().max(1) as f32;
-            let l = colours.iter().map(|c| c.1).sum::<f32>() / n;
-            let chroma = colours.iter().map(|c| c.2).sum::<f32>() / n;
-            from_oklch(if colours.is_empty() { 0.7 } else { l }, if colours.is_empty() { 0.12 } else { chroma }, target)
+    let mut pairs: Vec<(f32, usize, usize)> = targets
+        .iter()
+        .enumerate()
+        .flat_map(|(t, &target)| colours.iter().enumerate().map(move |(c, colour)| (off_hue(colour.0, target), t, c)))
+        .filter(|&(d, _, _)| d <= NEAR)
+        .collect();
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut chosen: [Option<Color32>; N] = [None; N];
+    let mut used = vec![false; colours.len()];
+    for (_, t, c) in pairs {
+        if chosen[t].is_none() && !used[c] {
+            chosen[t] = Some(colours[c].0);
+            used[c] = true;
         }
     }
+    let n = colours.len().max(1) as f32;
+    let (l, chroma) =
+        if colours.is_empty() { (0.7, 0.12) } else { (colours.iter().map(|c| c.1).sum::<f32>() / n, colours.iter().map(|c| c.2).sum::<f32>() / n) };
+    std::array::from_fn(|t| chosen[t].unwrap_or_else(|| from_oklch(l, chroma, targets[t])))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contrast::hue;
+    use crate::contrast::{apart, hue};
+
+    #[test]
+    fn no_two_tones_share_a_colour() {
+        let mut themes = vec![("Dark", Theme::dark()), ("Light", Theme::light())];
+        themes.extend(bevel_schemes::ALL.iter().map(|s| (s.name, Theme::from_scheme(s))));
+        for (name, theme) in themes {
+            let t = theme.tones;
+            let tones = [
+                ("red", t.red),
+                ("orange", t.orange),
+                ("amber", t.amber),
+                ("green", t.green),
+                ("teal", t.teal),
+                ("blue", t.blue),
+                ("purple", t.purple),
+                ("gray", t.gray),
+            ];
+            for (i, (a, ta)) in tones.iter().enumerate() {
+                for (b, tb) in &tones[i + 1..] {
+                    let d = apart(ta.fg, tb.fg);
+                    assert!(d >= DISTINCT, "{name}: {a} and {b} are {d:.3} apart");
+                }
+            }
+        }
+    }
 
     #[test]
     fn every_tone_has_its_hue_and_stays_a_colour() {
