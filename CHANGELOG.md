@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.8] - 2026-12-17
+
+### 🚀 Features
+
+- **theme**: Any colour of the app's own reads at WCAG AA on any theme, and the schemes keep their true hues
+
+### 🐛 Bug Fixes
+
+- **theme**: An adjusted colour reads on every ground even when they straddle mid-grey
+
+### ⚙️ Miscellaneous
+
+- **deps**: Bump the actions group across 1 directory with 2 updates
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.7...v0.1.8
+
 ## [0.1.7] - 2026-12-16
 
 ### 🚀 Features
