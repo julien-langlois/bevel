@@ -60,7 +60,7 @@ pub use checkbox::Checkbox;
 pub use chips::{Badge, ChoiceChip, Counter, FilterChip, LegendChip};
 pub use collapsible::{Collapsible, CollapsibleResponse};
 pub use combobox::Combobox;
-pub use dialog::{Dialog, DialogResponse, Toast, ToastResponse};
+pub use dialog::{Dialog, DialogFooter, DialogResponse, DialogSections, Toast, ToastResponse};
 pub use field::Field;
 pub use form_field::FormField;
 pub use link::Link;
