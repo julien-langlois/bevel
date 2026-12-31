@@ -57,6 +57,40 @@ impl<'a> Checkbox<'a> {
     }
 }
 
+/// What a box shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mark {
+    Off,
+    On,
+    Mixed,
+}
+
+/// Paints a check box in `rect`: filled with a tick or a dash, an outline otherwise. In `tone`'s
+/// foreground when there is one, the accent otherwise.
+pub(crate) fn paint_box(ui: &Ui, kit: &Kit, rect: Rect, mark: Mark, hovered: bool, tone: Option<super::Tone>) {
+    let radius = CornerRadius::same(kit.radii.small);
+    if mark == Mark::Off {
+        let border = match tone {
+            Some(tone) => tone.fg.gamma_multiply(if hovered { 1.0 } else { 0.8 }),
+            None if hovered => kit.text_secondary,
+            None => kit.text_muted,
+        };
+        let fill = if hovered { kit.raised } else { kit.input };
+        // 1.5 points: a box reads as a control, not as a card's outline.
+        ui.painter().crisp_fill(rect, radius, fill);
+        ui.painter().rect_stroke(rect.shrink(0.75), radius, egui::Stroke::new(1.5, border), egui::StrokeKind::Middle);
+        return;
+    }
+    let (fill, sign) = tone.map_or((kit.accent_fill, kit.on_accent), |tone| (tone.fg, super::chips::contrasting(tone.fg)));
+    ui.painter().crisp_fill(rect, radius, fill);
+    let inner = rect.shrink(3.0);
+    if mark == Mark::Mixed {
+        glyph::minus(ui.painter(), inner, sign);
+    } else {
+        glyph::tick(ui.painter(), inner, sign);
+    }
+}
+
 /// The label and detail laid out beside a 16-point mark (a box or a ring), and the row's size.
 pub(crate) struct MarkText {
     pub label: Option<Arc<Galley>>,
@@ -131,23 +165,12 @@ impl Widget for Checkbox<'_> {
         }
         if ui.is_rect_visible(rect) {
             let mark = text.mark_rect(rect);
-            let radius = CornerRadius::same(kit.radii.small);
-            let filled = checked || mixed;
-            if filled {
-                ui.painter().crisp_fill(mark, radius, kit.accent_fill);
-            } else {
-                let border = if response.hovered() { kit.text_secondary } else { kit.text_muted };
-                let fill = if response.hovered() { kit.raised } else { kit.input };
-                // 1.5 points: a box reads as a control, not as a card's outline.
-                ui.painter().crisp_fill(mark, radius, fill);
-                ui.painter().rect_stroke(mark.shrink(0.75), radius, egui::Stroke::new(1.5, border), egui::StrokeKind::Middle);
-            }
-            let inner = mark.shrink(3.0);
-            if mixed {
-                glyph::minus(ui.painter(), inner, kit.on_accent);
-            } else if checked {
-                glyph::tick(ui.painter(), inner, kit.on_accent);
-            }
+            let sign = match (mixed, checked) {
+                (true, _) => Mark::Mixed,
+                (false, true) => Mark::On,
+                (false, false) => Mark::Off,
+            };
+            paint_box(ui, &kit, mark, sign, response.hovered(), None);
             let color = if ui.is_enabled() { kit.text } else { kit.text_muted };
             text.paint(ui, &kit, rect, color);
             focus_ring_at(ui, &kit, response.has_focus(), mark, kit.radii.small);
