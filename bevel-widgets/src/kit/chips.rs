@@ -22,6 +22,7 @@ enum Lead<'a> {
 /// ```ignore
 /// ui.add(Badge::new("MERGED", kit.tones.success).strong());
 /// ui.add(Badge::new("backend", tone).mono());
+/// if ui.add(Badge::new("!482", kit.tones.neutral).mono().clickable(true)).clicked() { open(482); }
 /// ```
 pub struct Badge<'a> {
     text: &'a str,
@@ -31,11 +32,13 @@ pub struct Badge<'a> {
     pill: bool,
     outlined: bool,
     lead: Option<Lead<'a>>,
+    clickable: bool,
+    name: Option<&'a str>,
 }
 
 impl<'a> Badge<'a> {
     pub fn new(text: &'a str, tone: impl Into<Tone>) -> Self {
-        Self { text, tone: tone.into(), strong: false, mono: false, pill: false, outlined: false, lead: None }
+        Self { text, tone: tone.into(), strong: false, mono: false, pill: false, outlined: false, lead: None, clickable: false, name: None }
     }
 
     /// Strong, slightly spaced capitals: for states.
@@ -74,6 +77,20 @@ impl<'a> Badge<'a> {
         self.lead = Some(Lead::Icon(AssertUnwindSafe(Box::new(paint))));
         self
     }
+
+    /// Makes it a button (the number of an item that opens it, a role that can be changed): an
+    /// outline in its tone on hover, a pointing hand, the keyboard focus and its ring, Enter and
+    /// Space. The app reads `clicked()`.
+    pub fn clickable(mut self, clickable: bool) -> Self {
+        self.clickable = clickable;
+        self
+    }
+
+    /// What screen readers call it, when its text alone does not say it ("!482" → "Open !482").
+    pub fn name(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
+        self
+    }
 }
 
 impl Widget for Badge<'_> {
@@ -100,13 +117,21 @@ impl Widget for Badge<'_> {
             Some(Lead::Dot) => 6.0 + 5.0,
             Some(Lead::Icon(_)) => side + 3.0,
         };
-        let (rect, response) = ui.allocate_exact_size(galley.size() + padding * 2.0 + vec2(lead, 0.0), Sense::hover());
+        let (rect, response) =
+            ui.allocate_exact_size(galley.size() + padding * 2.0 + vec2(lead, 0.0), if self.clickable { Sense::click() } else { Sense::hover() });
         if ui.is_rect_visible(rect) {
             let radius = if self.pill { CornerRadius::same((rect.height() / 2.0).ceil() as u8) } else { CornerRadius::same(kit.radii.small) };
+            let lit = self.clickable && ui.is_enabled() && (response.hovered() || response.has_focus());
             if self.outlined {
-                ui.painter().crisp_frame(rect, radius, Color32::TRANSPARENT, self.tone.fg.gamma_multiply(0.6));
+                let fill = if lit { self.tone.bg } else { Color32::TRANSPARENT };
+                ui.painter().crisp_frame(rect, radius, fill, self.tone.fg.gamma_multiply(if lit { 1.0 } else { 0.6 }));
+            } else if lit {
+                ui.painter().crisp_frame(rect, radius, self.tone.bg, self.tone.fg.gamma_multiply(0.6));
             } else {
                 ui.painter().rect_filled(rect, radius, self.tone.bg);
+            }
+            if self.clickable {
+                focus_ring(ui, &kit, &response, radius.nw);
             }
             let left = rect.left() + padding.x;
             match self.lead {
@@ -120,8 +145,14 @@ impl Widget for Badge<'_> {
             }
             ui.painter().galley(pos2(left + lead, rect.top() + padding.y), galley, self.tone.fg);
         }
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.text));
-        response
+        let name = self.name.unwrap_or(self.text);
+        if self.clickable {
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+            response.on_hover_cursor(CursorIcon::PointingHand)
+        } else {
+            response.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
+            response
+        }
     }
 }
 
@@ -381,5 +412,52 @@ impl Widget for LegendChip<'_> {
         }
         focus_ring(ui, &kit, &response, (height / 2.0) as u8);
         response.on_hover_cursor(CursorIcon::PointingHand)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::Key;
+    use egui_kittest::{
+        Harness,
+        kittest::{NodeT as _, Queryable as _},
+    };
+
+    fn harness<S>(state: S, ui: impl FnMut(&mut Ui, &mut S) + 'static) -> Harness<'static, S> {
+        let mut h = Harness::builder().with_size(vec2(320.0, 200.0)).build_ui_state(ui, state);
+        h.run();
+        h
+    }
+
+    #[test]
+    fn a_clickable_badge_is_a_button_for_the_pointer_and_the_keyboard() {
+        let mut h = harness(0usize, |ui, clicks| {
+            let tone = Kit::for_ui(ui).tones.info;
+            *clicks += usize::from(ui.add(Badge::new("!482", tone).mono().clickable(true).name("Open !482")).clicked());
+        });
+        assert_eq!(h.get_by_label("Open !482").accesskit_node().role(), Role::Button);
+        h.get_by_label("Open !482").click();
+        h.run();
+        assert_eq!(*h.state(), 1);
+        h.get_by_label("Open !482").focus();
+        h.run();
+        h.key_press(Key::Enter);
+        h.run();
+        assert_eq!(*h.state(), 2);
+    }
+
+    #[test]
+    fn a_badge_stays_a_label_and_the_same_size_unless_clickable() {
+        let mut h = harness([Vec2::ZERO; 2], |ui, sizes| {
+            let tone = Kit::for_ui(ui).tones.success;
+            let plain = ui.add(Badge::new("MERGED", tone).strong());
+            assert!(!plain.sense.senses_click() && !plain.clicked());
+            sizes[0] = plain.rect.size();
+            sizes[1] = ui.add(Badge::new("OPEN IT", tone).strong().clickable(false)).rect.size();
+        });
+        h.run();
+        assert_eq!(h.get_by_label("MERGED").accesskit_node().role(), Role::Label);
+        assert_eq!(h.state()[0].y, h.state()[1].y);
     }
 }
