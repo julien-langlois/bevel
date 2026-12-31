@@ -65,7 +65,7 @@ pub use field::Field;
 pub use form_field::FormField;
 pub use link::Link;
 pub use list_row::ListRow;
-pub use menu::{Menu, MenuItem, MenuSeparator, Popover};
+pub use menu::{Menu, MenuHeading, MenuItem, MenuSeparator, Popover};
 pub use number_field::NumberField;
 pub use page_tabs::Tabs;
 pub use radio::RadioGroup;
@@ -306,6 +306,8 @@ pub(crate) fn focus_ring_at(ui: &egui::Ui, kit: &Kit, focused: bool, rect: egui:
 
 #[cfg(test)]
 mod form_tests;
+#[cfg(test)]
+mod menu_tests;
 #[cfg(test)]
 mod overlay_tests;
 #[cfg(test)]
