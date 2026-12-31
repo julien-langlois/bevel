@@ -51,6 +51,7 @@ mod status;
 mod structure;
 mod switch;
 mod text_area;
+mod tooltip;
 mod well;
 
 pub use bars::{ProgressBar, StackedBar};
@@ -77,6 +78,7 @@ pub use status::{Avatar, LegendItem, Spinner, StatusDot};
 pub use structure::{Card, Divider, KeyValueRows, KeyValues, Keycap, SectionHeader, Shortcut};
 pub use switch::Switch;
 pub use text_area::TextArea;
+pub use tooltip::{Figure, Tooltip, TooltipExt};
 pub use well::{CommandBox, Well};
 
 /// A status color as a pair: a tinted background and a foreground readable on it (and on the
