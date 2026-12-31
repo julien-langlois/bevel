@@ -1,5 +1,6 @@
 //! A segmented control: one choice among a few, side by side.
 
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{CornerRadius, CursorIcon, Key, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, pos2, vec2};
 
 use super::paint::Crisp as _;
@@ -10,15 +11,25 @@ use super::{Kit, focus_ring};
 /// `selected` is the index of the chosen option; a click (or Enter/Space on a focused segment)
 /// sets it and marks the returned response changed. The left and right arrows move the choice
 /// while a segment has focus. Screen readers hear a radio group.
+///
+/// Each segment is as wide as its text; [`Segmented::fill_width`] shares the width available
+/// among them equally. [`Segmented::show_each`] hands each segment's response to the app, to say
+/// what an option means in a tooltip of its own.
+///
+/// ```ignore
+/// ui.add(Segmented::new(&mut range, &["4 weeks", "Quarter"]));
+/// Segmented::new(&mut by, &["Week", "Month"]).fill_width().show_each(ui, |i, r| r.on_hover_text(HELP[i]));
+/// ```
 pub struct Segmented<'a> {
     selected: &'a mut usize,
     options: &'a [&'a str],
     id_salt: Option<egui::IdSalt>,
+    fill_width: bool,
 }
 
 impl<'a> Segmented<'a> {
     pub fn new(selected: &'a mut usize, options: &'a [&'a str]) -> Self {
-        Self { selected, options, id_salt: None }
+        Self { selected, options, id_salt: None, fill_width: false }
     }
 
     /// Tells two segmented controls apart in one `Ui` scope.
@@ -26,17 +37,38 @@ impl<'a> Segmented<'a> {
         self.id_salt = Some(egui::IdSalt::new(salt));
         self
     }
-}
 
-impl Widget for Segmented<'_> {
-    fn ui(self, ui: &mut Ui) -> Response {
+    /// Takes the width available, shared equally among the segments; a text too long for its
+    /// share ends in "…".
+    pub fn fill_width(mut self) -> Self {
+        self.fill_width = true;
+        self
+    }
+
+    /// Draws it and hands each segment's response to `each` with its index, and takes it back:
+    /// the place for a tooltip per option. The response returned is the group's, as `ui.add`'s.
+    pub fn show_each(self, ui: &mut Ui, mut each: impl FnMut(usize, Response) -> Response) -> Response {
+        self.draw(ui, &mut each)
+    }
+
+    fn draw(self, ui: &mut Ui, each: &mut dyn FnMut(usize, Response) -> Response) -> Response {
         let kit = Kit::for_ui(ui);
         let font = kit.medium_font(-0.5);
         let pad = 12.0;
         let inset = 3.0;
-        let galleys: Vec<_> =
-            self.options.iter().map(|o| ui.painter().layout_no_wrap((*o).to_owned(), font.clone(), egui::Color32::PLACEHOLDER)).collect();
-        let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + pad * 2.0).collect();
+        let share = self.fill_width.then(|| (ui.available_width() - inset * 2.0).max(0.0) / self.options.len().max(1) as f32);
+        let galleys: Vec<_> = self
+            .options
+            .iter()
+            .map(|o| {
+                let mut job = LayoutJob::single_section((*o).to_owned(), TextFormat::simple(font.clone(), egui::Color32::PLACEHOLDER));
+                // 4 points clear at each end of a share: less than the usual padding, before cutting.
+                let max_width = share.map_or(f32::INFINITY, |share| (share - 8.0).max(0.0));
+                job.wrap = TextWrapping { max_width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+                ui.painter().layout_job(job)
+            })
+            .collect();
+        let widths: Vec<f32> = galleys.iter().map(|g| share.unwrap_or(g.size().x + pad * 2.0)).collect();
         let height = kit.control_height + 2.0;
         let total = widths.iter().sum::<f32>() + inset * 2.0;
         let (rect, mut group) = ui.allocate_exact_size(vec2(total, height), Sense::hover());
@@ -107,7 +139,7 @@ impl Widget for Segmented<'_> {
                 }
                 ui.painter().galley(segment.center() - galley.size() / 2.0, galley, color);
                 focus_ring(ui, &kit, &response, kit.radii.medium);
-                group = group.union(response.on_hover_cursor(CursorIcon::PointingHand));
+                group = group.union(each(index, response.on_hover_cursor(CursorIcon::PointingHand)));
             }
         }
         if changed {
@@ -115,5 +147,70 @@ impl Widget for Segmented<'_> {
             group.mark_changed();
         }
         group
+    }
+}
+
+impl Widget for Segmented<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        self.draw(ui, &mut |_, response| response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    const PERIODS: &[&str] = &["Week", "Month", "Since the last release"];
+
+    fn harness<S>(state: S, ui: impl FnMut(&mut Ui, &mut S) + 'static) -> Harness<'static, S> {
+        let mut h = Harness::builder().with_size(vec2(520.0, 200.0)).build_ui_state(ui, state);
+        h.run();
+        h
+    }
+
+    #[test]
+    fn segments_share_the_width_available_equally() {
+        let mut h = harness((0usize, Rect::NOTHING), |ui, (selected, rect)| {
+            ui.allocate_ui(vec2(300.0, 0.0), |ui| *rect = ui.add(Segmented::new(selected, PERIODS).fill_width()).rect);
+        });
+        assert_eq!(h.state().1.width(), 300.0);
+        let widths: Vec<f32> = PERIODS.iter().map(|name| h.get_by_label(name).rect().width()).collect();
+        assert!(widths.iter().all(|w| (w - 98.0).abs() < 0.1), "{widths:?}");
+        h.get_by_label("Since the last release").click();
+        h.run();
+        assert_eq!(h.state().0, 2, "a cut option keeps its name and its click");
+    }
+
+    #[test]
+    fn segments_stay_as_wide_as_their_text_otherwise() {
+        let h = harness(0usize, |ui, selected| {
+            ui.add(Segmented::new(selected, PERIODS));
+        });
+        assert!(h.get_by_label("Month").rect().width() < h.get_by_label("Since the last release").rect().width());
+    }
+
+    #[test]
+    fn each_segment_goes_through_the_app_and_the_choice_still_changes() {
+        let mut h = harness((0usize, Vec::new(), 0usize), |ui, (selected, seen, changes)| {
+            seen.clear();
+            let group = Segmented::new(selected, PERIODS).show_each(ui, |index, response| {
+                seen.push(index);
+                response.on_hover_text("What it covers")
+            });
+            *changes += usize::from(group.changed());
+        });
+        assert_eq!(h.state().1, vec![0, 1, 2]);
+        h.get_by_label("Month").click();
+        h.run();
+        assert_eq!((h.state().0, h.state().2), (1, 1));
+    }
+
+    #[test]
+    fn no_option_at_all_draws_an_empty_group() {
+        let h = harness(0usize, |ui, selected| {
+            ui.add(Segmented::new(selected, &[]).fill_width());
+        });
+        assert_eq!(*h.state(), 0);
     }
 }
