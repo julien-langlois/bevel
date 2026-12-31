@@ -25,21 +25,28 @@ pub(crate) fn popup_frame(kit: &Kit, margin: Margin) -> Frame {
 
 /// Anything over the page, opened by a click on `anchor` and closed by a click outside or
 /// Escape: a date picker, a preview, a short form. Drawn on the kit's popup surface under the
-/// anchor.
+/// anchor, its left edge on the anchor's; [`Popover::align`] places it elsewhere, and egui moves
+/// it to where it fits when the window is too small there.
 ///
 /// ```ignore
 /// let button = ui.add(Button::new("Due date"));
 /// Popover::new(&button).show(|ui| { /* a calendar */ });
+/// // From a button at the right of a tool bar, its content to the edges:
+/// Popover::new(&bell).align(egui::RectAlign::BOTTOM_END).margin(0).width(360.0).show(|ui| { /* a list */ });
 /// ```
 pub struct Popover<'a> {
     anchor: &'a Response,
     width: Option<f32>,
     id: Option<Id>,
+    margin: Margin,
+    align: egui::RectAlign,
+    gap: f32,
+    open: Option<&'a mut bool>,
 }
 
 impl<'a> Popover<'a> {
     pub fn new(anchor: &'a Response) -> Self {
-        Self { anchor, width: None, id: None }
+        Self { anchor, width: None, id: None, margin: Margin::same(12), align: egui::RectAlign::BOTTOM_START, gap: 4.0, open: None }
     }
 
     /// Its width (its content's otherwise).
@@ -55,16 +62,53 @@ impl<'a> Popover<'a> {
         self
     }
 
+    /// The room around its content, 12 points otherwise; none for a list or a header that reaches
+    /// its edges.
+    pub fn margin(mut self, margin: impl Into<Margin>) -> Self {
+        self.margin = margin.into();
+        self
+    }
+
+    /// Which side of the anchor it opens on, and which edges line up:
+    /// [`egui::RectAlign::BOTTOM_START`] otherwise, `BOTTOM_END` for a button at the right of a bar.
+    pub fn align(mut self, align: egui::RectAlign) -> Self {
+        self.align = align;
+        self
+    }
+
+    /// Points between the anchor and it, 4 otherwise.
+    pub fn gap(mut self, gap: f32) -> Self {
+        self.gap = gap;
+        self
+    }
+
+    /// Keeps whether it is open in the app's flag rather than in egui's memory: the app can open
+    /// and close it (a shortcut, a link elsewhere, a step of a tour). A click on the anchor still
+    /// flips it; Escape and a click outside clear it.
+    pub fn open(mut self, open: &'a mut bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
     /// Draws it while open; what `body` returned.
     pub fn show<R>(self, body: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         let kit = Kit::get(&self.anchor.ctx);
-        let mut popup =
-            Popup::menu(self.anchor).gap(4.0).frame(popup_frame(&kit, Margin::same(12))).close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+        let mut popup = Popup::menu(self.anchor)
+            .align(self.align)
+            .gap(self.gap)
+            .frame(popup_frame(&kit, self.margin))
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside);
         if let Some(width) = self.width {
             popup = popup.width(width);
         }
         if let Some(id) = self.id {
             popup = popup.id(id);
+        }
+        if let Some(open) = self.open {
+            if self.anchor.clicked() {
+                *open = !*open;
+            }
+            popup = popup.open_bool(open);
         }
         popup.show(body).map(|r| r.inner)
     }
