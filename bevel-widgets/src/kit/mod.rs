@@ -310,3 +310,5 @@ mod form_tests;
 mod overlay_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod toast_tests;

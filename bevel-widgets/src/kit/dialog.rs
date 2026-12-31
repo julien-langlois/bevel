@@ -180,6 +180,9 @@ impl<'a> Dialog<'a> {
 /// a sign in its tone, the title, a muted detail with an optional action link after it, and a
 /// dismiss button. Screen readers hear it as it shows, politely.
 ///
+/// The action link follows the detail on its line, or takes the next one when the two do not fit;
+/// [`Toast::truncate_detail`] keeps both on one line and cuts the detail instead.
+///
 /// The app keeps the stack, places it (an `egui::Area` at a corner) and decides how long it stays;
 /// the kit draws one.
 ///
@@ -195,6 +198,7 @@ pub struct Toast<'a> {
     action: Option<&'a str>,
     dismiss_name: &'a str,
     width: f32,
+    truncate_detail: bool,
 }
 
 /// What a [`Toast`] did this frame.
@@ -208,11 +212,18 @@ pub struct ToastResponse {
 
 impl<'a> Toast<'a> {
     pub fn new(title: &'a str) -> Self {
-        Self { title, detail: None, status: Status::Info, tone: None, action: None, dismiss_name: "Dismiss", width: 340.0 }
+        Self { title, detail: None, status: Status::Info, tone: None, action: None, dismiss_name: "Dismiss", width: 340.0, truncate_detail: false }
     }
 
     pub fn detail(mut self, detail: &'a str) -> Self {
         self.detail = Some(detail);
+        self
+    }
+
+    /// Keeps the detail on one line, ending in "…" when it is too long (a title from elsewhere):
+    /// every toast of a stack takes the same height, its action always beside the detail.
+    pub fn truncate_detail(mut self) -> Self {
+        self.truncate_detail = true;
         self
     }
 
@@ -264,19 +275,39 @@ impl<'a> Toast<'a> {
                     ui.allocate_ui_with_layout(vec2(text_width, 0.0), Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.add(egui::Label::new(RichText::new(self.title).font(kit.medium_font(0.0)).color(kit.text)).wrap());
-                        if self.detail.is_some() || self.action.is_some() {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-                                if let Some(detail) = self.detail {
-                                    ui.label(RichText::new(detail).font(kit.font(-1.0)).color(kit.text_secondary));
-                                }
-                                if let Some(text) = self.action {
-                                    if self.detail.is_some() {
+                        let detail = self.detail.map(|detail| RichText::new(detail).font(kit.font(-1.0)).color(kit.text_secondary));
+                        match (detail, self.action) {
+                            (None, None) => {}
+                            (Some(detail), None) => {
+                                let label = egui::Label::new(detail);
+                                ui.add(if self.truncate_detail { label.truncate() } else { label.wrap() });
+                            }
+                            (None, Some(text)) => action = ui.add(Link::new(text).small()).clicked(),
+                            (Some(detail), Some(text)) => {
+                                let gap = 4.0;
+                                let width = |text: &str, delta: f32| {
+                                    ui.painter().layout_no_wrap(text.to_owned(), kit.font(delta), Color32::PLACEHOLDER).size().x
+                                };
+                                let link = gap + width("·", -1.0) + gap + width(text, -1.5);
+                                let room = (ui.available_width() - link).max(0.0);
+                                let fits = self.detail.is_none_or(|detail| width(detail, -1.0) <= room);
+                                if fits || self.truncate_detail {
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = gap;
+                                        ui.scope(|ui| {
+                                            ui.set_max_width(room);
+                                            ui.add(egui::Label::new(detail).truncate());
+                                        });
                                         ui.label(RichText::new("·").font(kit.font(-1.0)).color(kit.text_muted));
-                                    }
+                                        action = ui.add(Link::new(text).small()).clicked();
+                                    });
+                                } else {
+                                    // No room beside the detail: the link on its own line, with no
+                                    // dot left hanging between them.
+                                    ui.add(egui::Label::new(detail).wrap());
                                     action = ui.add(Link::new(text).small()).clicked();
                                 }
-                            });
+                            }
                         }
                     });
                     ui.add_space((ui.available_width() - 20.0).max(0.0));
