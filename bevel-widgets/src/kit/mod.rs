@@ -309,4 +309,6 @@ mod form_tests;
 #[cfg(test)]
 mod overlay_tests;
 #[cfg(test)]
+mod popover_tests;
+#[cfg(test)]
 mod tests;
