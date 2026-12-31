@@ -60,23 +60,27 @@ const COPIED_FOR: f64 = 1.5;
 
 /// A command or a value to copy, in monospace on one line in a sunken box, a copy sign at its
 /// right: a click (or Space/Enter) puts it on the clipboard and shows "Copied" there for a
-/// moment. Too long for the width, it ends in an ellipsis and copies whole.
+/// moment. Too long for the width, it ends in an ellipsis and copies whole;
+/// [`CommandBox::multiline`] wraps it instead and keeps its line breaks, for several commands to
+/// run in turn.
 ///
 /// `clicked()` on the response says it was copied. Screen readers hear a button named "Copy"
 /// ([`CommandBox::copy_name`]), described by the text.
 ///
 /// ```ignore
 /// ui.add(CommandBox::new("git cherry-pick -x a23fed5"));
+/// ui.add(CommandBox::new("git fetch origin\ngit rebase origin/main").multiline());
 /// ```
 pub struct CommandBox<'a> {
     text: &'a str,
     copy_name: &'a str,
     copied: &'a str,
+    multiline: bool,
 }
 
 impl<'a> CommandBox<'a> {
     pub fn new(text: &'a str) -> Self {
-        Self { text, copy_name: "Copy", copied: "Copied" }
+        Self { text, copy_name: "Copy", copied: "Copied", multiline: false }
     }
 
     /// The accessible name of the box (and the app's tooltip): "Copy" otherwise.
@@ -90,14 +94,36 @@ impl<'a> CommandBox<'a> {
         self.copied = text;
         self
     }
+
+    /// Shows the whole text, wrapped to the width and on its own lines, the box as tall as it
+    /// needs and the copy sign level with the first line.
+    pub fn multiline(mut self) -> Self {
+        self.multiline = true;
+        self
+    }
 }
 
 impl egui::Widget for CommandBox<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let kit = Kit::for_ui(ui);
         let font = FontId::monospace(kit.text_size - 1.0);
-        let height = kit.control_height;
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+        let icon = 14.0;
+        let width = ui.available_width();
+        // Wrapped to the room beside the copy sign, so a copy does not move the text.
+        let wrapped = self.multiline.then(|| {
+            let room = (width - 8.0 - icon - 16.0).max(0.0);
+            ui.painter().layout(self.text.to_owned(), font.clone(), kit.text, room)
+        });
+        let height = wrapped.as_ref().map_or(kit.control_height, |galley| (galley.size().y + 12.0).max(kit.control_height));
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+        // The line the copy sign is level with.
+        let first_line = match &wrapped {
+            Some(galley) if galley.rows.len() > 1 => {
+                let row = galley.rows.first().map_or(0.0, |row| row.rect().height());
+                Rect::from_min_size(rect.min + vec2(0.0, 6.0), vec2(rect.width(), row))
+            }
+            _ => rect,
+        };
         let name = self.copy_name;
         response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
         ui.ctx().accesskit_node_builder(response.id, |node| node.set_description(self.text));
@@ -115,34 +141,85 @@ impl egui::Widget for CommandBox<'_> {
             let radius = CornerRadius::same(kit.radii.small);
             let fill = if response.hovered() { kit.raised } else { kit.input };
             ui.painter().crisp_frame(rect, radius, fill, kit.border_soft);
-            let icon = 14.0;
+            if let Some(galley) = wrapped.clone() {
+                ui.painter().galley(pos2(rect.left() + 8.0, rect.center().y - galley.size().y / 2.0), galley, kit.text);
+            }
+            let middle = first_line.center().y;
             let right = if copied {
                 // The tick drawn, not a "✓" glyph: the app's fonts may not have one.
                 let galley = ui.painter().layout_no_wrap(self.copied.to_owned(), kit.font(-1.0), kit.tones.success.fg);
-                let at = pos2(rect.right() - 8.0 - galley.size().x, rect.center().y - galley.size().y / 2.0);
+                let at = pos2(rect.right() - 8.0 - galley.size().x, middle - galley.size().y / 2.0);
                 let width = galley.size().x + 16.0;
-                glyph::tick(ui.painter(), Rect::from_center_size(pos2(at.x - 8.0, rect.center().y), Vec2::splat(12.0)), kit.tones.success.fg);
+                if wrapped.is_some() {
+                    // The message lies over the end of the first line: the box's fill behind it.
+                    let behind = Rect::from_min_size(at, galley.size()).with_min_x(at.x - 16.0).expand2(vec2(4.0, 1.0));
+                    ui.painter().crisp_fill(behind, radius, fill);
+                }
+                glyph::tick(ui.painter(), Rect::from_center_size(pos2(at.x - 8.0, middle), Vec2::splat(12.0)), kit.tones.success.fg);
                 ui.painter().galley(at, galley, kit.tones.success.fg);
                 width
             } else {
-                glyph::copy(
-                    ui.painter(),
-                    Rect::from_center_size(pos2(rect.right() - 8.0 - icon / 2.0, rect.center().y), Vec2::splat(icon)),
-                    kit.text_muted,
-                );
+                glyph::copy(ui.painter(), Rect::from_center_size(pos2(rect.right() - 8.0 - icon / 2.0, middle), Vec2::splat(icon)), kit.text_muted);
                 icon
             };
-            let mut job = LayoutJob::single_section(self.text.to_owned(), TextFormat::simple(font, kit.text));
-            job.wrap = TextWrapping {
-                max_width: (rect.width() - 8.0 - right - 16.0).max(0.0),
-                max_rows: 1,
-                break_anywhere: true,
-                overflow_character: Some('…'),
-            };
-            let galley = ui.painter().layout_job(job);
-            ui.painter().galley(pos2(rect.left() + 8.0, rect.center().y - galley.size().y / 2.0), galley, kit.text);
+            if wrapped.is_none() {
+                let mut job = LayoutJob::single_section(self.text.to_owned(), TextFormat::simple(font, kit.text));
+                job.wrap = TextWrapping {
+                    max_width: (rect.width() - 8.0 - right - 16.0).max(0.0),
+                    max_rows: 1,
+                    break_anywhere: true,
+                    overflow_character: Some('…'),
+                };
+                let galley = ui.painter().layout_job(job);
+                ui.painter().galley(pos2(rect.left() + 8.0, rect.center().y - galley.size().y / 2.0), galley, kit.text);
+            }
         }
         focus_ring(ui, &kit, &response, kit.radii.small);
         response.on_hover_cursor(CursorIcon::PointingHand)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable as _};
+
+    const STEPS: &str = "git fetch origin\ngit switch feat/shipments-over-graphql\ngit rebase origin/main";
+
+    fn harness<S>(state: S, ui: impl FnMut(&mut Ui, &mut S) + 'static) -> Harness<'static, S> {
+        let mut h = Harness::builder().with_size(vec2(520.0, 300.0)).build_ui_state(ui, state);
+        h.run();
+        h
+    }
+
+    #[test]
+    fn a_multiline_box_shows_every_line_and_copies_them_all() {
+        let mut h = harness([Rect::NOTHING; 2], |ui, rects| {
+            rects[0] = ui.add(CommandBox::new("git fetch origin").copy_name("Copy the first")).rect;
+            rects[1] = ui.add(CommandBox::new(STEPS).multiline().copy_name("Copy the steps")).rect;
+        });
+        let [one, all] = *h.state();
+        assert!(all.height() > one.height() * 1.4, "{} against {}", all.height(), one.height());
+        assert_eq!(all.width(), one.width());
+        h.get_by_label("Copy the steps").click();
+        h.step();
+        let copied = h.output().platform_output.commands.iter().any(|c| matches!(c, egui::OutputCommand::CopyText(t) if t == STEPS));
+        assert!(copied);
+        h.run();
+        assert_eq!(h.state()[1], all, "saying it was copied moves nothing");
+    }
+
+    #[test]
+    fn a_multiline_box_wraps_to_a_narrow_width_and_keeps_a_controls_height_for_one_line() {
+        let h = harness([Rect::NOTHING; 3], |ui, rects| {
+            rects[0] = ui.add(CommandBox::new("git status")).rect;
+            rects[1] = ui.add(CommandBox::new("git status").multiline()).rect;
+            ui.allocate_ui(vec2(140.0, 0.0), |ui| {
+                rects[2] = ui.add(CommandBox::new("git cherry-pick -x a23fed53ec9dbf3e4aad09365ea823").multiline()).rect;
+            });
+        });
+        let [plain, short, narrow] = *h.state();
+        assert_eq!(plain.height(), short.height());
+        assert!(narrow.width() <= 140.0 && narrow.height() > short.height());
     }
 }
