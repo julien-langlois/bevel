@@ -131,6 +131,37 @@ fn items_tick_what_is_on_and_can_leave_the_menu_open() {
     assert!(h.query_by_label("Title").is_none(), "a choice closes it");
 }
 
+/// The first item takes the focus when the menu opens, never again while it is open: whoever
+/// opened it, the arrows go on from where they are.
+#[test]
+fn the_focus_stays_where_the_arrows_put_it_while_a_menu_is_open() {
+    for by_the_app in [false, true] {
+        let mut h = harness(by_the_app, move |ui, open| {
+            let button = ui.add(Button::new("Snooze"));
+            let menu = Menu::new(&button);
+            let menu = if by_the_app { menu.open(open) } else { menu };
+            menu.show(|ui| {
+                for item in ["For 1 hour", "Until tomorrow", "Until Monday"] {
+                    ui.add(MenuItem::new(item));
+                }
+            });
+        });
+        if !by_the_app {
+            h.get_by_label("Snooze").click();
+            h.run();
+        }
+        assert!(h.get_by_label("For 1 hour").is_focused());
+        for item in ["Until tomorrow", "Until Monday"] {
+            h.key_press(Key::ArrowDown);
+            h.run();
+            for _ in 0..5 {
+                h.step();
+                assert!(h.get_by_label(item).is_focused(), "{item}, opened by the app: {by_the_app}");
+            }
+        }
+    }
+}
+
 #[test]
 fn the_apps_flag_opens_a_menu_and_hears_it_close() {
     let mut h = harness((true, 0usize), |ui, (open, picks)| {
