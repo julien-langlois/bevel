@@ -7,7 +7,21 @@ use super::paint::Crisp as _;
 use super::{Kit, focus_ring_at};
 
 /// The track's size, in points.
-const TRACK: egui::Vec2 = vec2(30.0, 17.0);
+pub(crate) const TRACK: egui::Vec2 = vec2(30.0, 17.0);
+
+/// Paints the track and its knob in `track`, `how_on` of the way from off (0) to on (1).
+pub(crate) fn paint_track(ui: &Ui, kit: &Kit, track: egui::Rect, how_on: f32) {
+    let radius = CornerRadius::same((TRACK.y / 2.0).ceil() as u8);
+    ui.painter().rect_filled(track, radius, kit.border.lerp_to_gamma(kit.accent_fill, how_on));
+    // Off, an outline: the track reads on any surface, not only its knob.
+    if how_on < 1.0 {
+        let outline = kit.text_muted.gamma_multiply(0.55 * (1.0 - how_on));
+        ui.painter().crisp_frame(track, radius, Color32::TRANSPARENT, outline);
+    }
+    let knob = TRACK.y / 2.0 - 2.0;
+    let x = egui::lerp(track.left() + TRACK.y / 2.0..=track.right() - TRACK.y / 2.0, how_on);
+    ui.painter().circle_filled(pos2(x, track.center().y), knob, Color32::WHITE);
+}
 
 /// An on/off switch that flips `on` when clicked (or on Enter/Space), then marks the response
 /// changed. An empty label draws the track alone (beside a caption of its own); the label is
@@ -46,15 +60,7 @@ impl Widget for Switch<'_> {
             let how_on = ui.ctx().animate_bool_responsive(response.id, on);
             let track = egui::Rect::from_min_size(pos2(rect.left(), rect.center().y - TRACK.y / 2.0), TRACK);
             let radius = CornerRadius::same((TRACK.y / 2.0).ceil() as u8);
-            ui.painter().rect_filled(track, radius, kit.border.lerp_to_gamma(kit.accent_fill, how_on));
-            // Off, an outline: the track reads on any surface, not only its knob.
-            if how_on < 1.0 {
-                let outline = kit.text_muted.gamma_multiply(0.55 * (1.0 - how_on));
-                ui.painter().crisp_frame(track, radius, Color32::TRANSPARENT, outline);
-            }
-            let knob = TRACK.y / 2.0 - 2.0;
-            let x = egui::lerp(track.left() + TRACK.y / 2.0..=track.right() - TRACK.y / 2.0, how_on);
-            ui.painter().circle_filled(pos2(x, track.center().y), knob, Color32::WHITE);
+            paint_track(ui, &kit, track, how_on);
             if let Some(galley) = galley {
                 let color = if ui.is_enabled() { kit.text } else { kit.text_muted };
                 ui.painter().galley(pos2(track.right() + 10.0, rect.center().y - galley.size().y / 2.0), galley, color);
