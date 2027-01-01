@@ -80,6 +80,7 @@ pub struct KitSheet {
     applied: Option<Mode>,
     hide_zeros: bool,
     notify: bool,
+    reviews: bool,
     range: usize,
     view: usize,
     small: bool,
@@ -123,6 +124,7 @@ impl KitSheet {
             applied: None,
             hide_zeros: true,
             notify: false,
+            reviews: true,
             range: 0,
             view: 1,
             small: true,
@@ -208,7 +210,7 @@ impl KitSheet {
             Section::Overlays => self.overlays(ui, &kit),
             Section::Tooltips => tooltips(ui, &kit, self.still),
             Section::Dialog => dialog(ui, &mut self.duration),
-            Section::Settings => settings(ui, &kit, &mut self.row, &mut self.notify),
+            Section::Settings => settings(ui, &kit, &mut self.row, [&mut self.notify, &mut self.reviews]),
             Section::Dashboard => self.dashboard(ui, &kit),
         }
     }
@@ -673,7 +675,7 @@ fn tooltips(ui: &mut Ui, kit: &Kit, still: bool) {
 }
 
 /// A dialog with its tabs down its left edge and more than a hint in its footer.
-fn settings(ui: &mut Ui, kit: &Kit, tab: &mut usize, notify: &mut bool) {
+fn settings(ui: &mut Ui, kit: &Kit, tab: &mut usize, [notify, reviews]: [&mut bool; 2]) {
     ui.add_space(380.0);
     let dialog = Dialog::new("kit-sheet-settings", "Settings").subtitle("gitlab.example.com").width(560.0);
     dialog.body_margin(Margin::ZERO).heading_rule().show_sections(ui.ctx(), |dialog| {
@@ -696,7 +698,7 @@ fn settings(ui: &mut Ui, kit: &Kit, tab: &mut usize, notify: &mut bool) {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 8.0;
                         ui.add(Switch::new(notify, "Desktop notifications"));
-                        ui.add(Checkbox::new(&mut true, "Reviews asked of me").detail("As soon as the next refresh sees one"));
+                        ui.add(Checkbox::new(reviews, "Reviews asked of me").detail("As soon as the next refresh sees one"));
                     });
                 });
             });

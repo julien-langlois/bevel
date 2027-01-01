@@ -275,8 +275,7 @@ title, a toast as a polite status), so tests find them by label:
 The controls draw the text they are given and never translate it: labels, the dismiss and
 clear buttons' names (`dismissible_named`, `clear_button`), a number field's button names
 (`button_names`), a form field's "optional" tag, a dialog's close button (`close_name`), a
-toast's dismiss button (`dismiss_name`), a removable chip's name (`remove_name`) a command
+toast's dismiss button (`dismiss_name`), a removable chip's name (`remove_name`), a command
 box's name and "Copied" (`copy_name`, `copied_text`), a split button's chevron (`menu_name`) and a
-clickable badge's name (`name`) come from the app; English ones stand in
-when it gives none. A section
+clickable badge's name (`name`) come from the app; English ones stand in when it gives none. A section
 header's capitals are the app's choice too, since case is a matter of the language.
