@@ -94,6 +94,54 @@ fn a_select_opens_its_list_and_takes_the_option_picked() {
 }
 
 #[test]
+fn a_select_list_is_as_wide_as_its_longest_option_within_the_window() {
+    // The state: the chosen option, and the option's width as the kit draws it.
+    let list = |option: &'static str| {
+        let mut h = harness((1usize, 0.0f32), move |ui, (chosen, text)| {
+            *text = ui.painter().layout_no_wrap(option.to_owned(), Kit::for_ui(ui).font(0.0), egui::Color32::WHITE).size().x;
+            Select::new(chosen, &["None", option]).name("Compared with").width(60.0).show(ui);
+        });
+        let field = h.get_by_label("Compared with").rect();
+        assert_eq!(h.get_by_label("Compared with").accesskit_node().value().as_deref(), Some(option), "the whole option, though cut on screen");
+        h.get_by_label("Compared with").click();
+        h.run();
+        (field, h.get_by_label("None").rect(), h.state().1)
+    };
+    let (field, row, text) = list("Sleek Signal - 3.6.0");
+    assert!(row.width() > field.width(), "{row:?} wider than the field {field:?}");
+    assert!(row.width() >= text + 36.0, "{row:?} holds {text} and the tick");
+    let (_, row, _) = list("Very long option Very long option Very long option Very long option Very long option");
+    assert!(row.right() <= 480.0, "{row:?} stays in the window");
+}
+
+#[test]
+fn a_select_list_stays_in_the_window_when_its_field_does_not() {
+    // The list's frame as painted, with a field of this width in a window of 480 points.
+    let list = |width: f32| {
+        let mut h = harness(0usize, move |ui, chosen| {
+            Select::new(chosen, &["None", "v2.4.0"]).name("Compared with").width(width).show(ui);
+        });
+        h.get_by_label("Compared with").click();
+        h.run();
+        let raised = Kit::get(&h.ctx).raised;
+        let frame = h.output().shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Rect(r) if r.fill == raised => Some(r.rect),
+            egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| match s {
+                egui::Shape::Rect(r) if r.fill == raised => Some(r.rect),
+                _ => None,
+            }),
+            _ => None,
+        });
+        frame.unwrap()
+    };
+    for width in [470.0, 480.0, 900.0] {
+        let list = list(width);
+        assert!(list.left() >= 0.0 && list.right() <= 480.0, "{width}: {list:?} stays in the window");
+        assert!(list.width() >= width.min(464.0), "{width}: {list:?} as wide as what shows of the field");
+    }
+}
+
+#[test]
 fn a_closed_select_steps_with_the_arrows_and_escape_closes_it() {
     let mut h = harness(usize::MAX, |ui, chosen| {
         Select::new(chosen, &["Design", "Development"]).name("Activity").placeholder("Pick one").show(ui);

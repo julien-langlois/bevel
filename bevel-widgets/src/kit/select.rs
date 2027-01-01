@@ -1,8 +1,11 @@
 //! A drop-down list: one choice among many, drawn like a text field.
 
+use std::sync::Arc;
+
+use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, Frame, Key, Margin, Popup, PopupCloseBehavior, Rect, Response, Role, Sense, Shadow, Stroke, Ui, Vec2,
-    WidgetInfo, pos2, vec2,
+    Color32, CornerRadius, CursorIcon, FontId, Frame, Galley, Key, Margin, Popup, PopupCloseBehavior, Rect, Response, Role, Sense, Shadow, Stroke,
+    TextFormat, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::paint::Crisp as _;
@@ -16,6 +19,10 @@ use super::{Kit, focus_ring, glyph};
 ///
 /// Out of range, `selected` shows the [`Select::placeholder`] until a choice. Screen readers hear
 /// a combo box named by [`Select::name`], holding the chosen option.
+///
+/// An option too long for the field ends in "…" there; the open list is as wide as its longest
+/// option (never narrower than the field, never wider than the window), and an option still
+/// too long for it ends in "…" too, clear of the tick.
 ///
 /// ```ignore
 /// Select::new(&mut activity, &["Design", "Development", "Review"]).name("Activity").width(220.0).show(ui);
@@ -110,8 +117,8 @@ impl<'a> Select<'a> {
             };
             let chevron = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), Vec2::splat(12.0));
             let text_rect = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top()), pos2(chevron.left() - 6.0, rect.bottom()));
-            let galley = ui.painter().layout(text.to_owned(), kit.font(0.0), color, f32::INFINITY);
-            ui.painter().with_clip_rect(text_rect).galley(pos2(text_rect.left(), rect.center().y - galley.size().y / 2.0), galley, color);
+            let galley = one_line(ui, text, kit.font(0.0), color, text_rect.width());
+            ui.painter().galley(pos2(text_rect.left(), rect.center().y - galley.size().y / 2.0), galley, color);
             glyph::chevron(ui.painter(), chevron, true, kit.text_secondary);
             let border = if self.error {
                 kit.tones.danger.fg
@@ -135,7 +142,20 @@ impl<'a> Select<'a> {
         let mut picked = false;
         // The list opens on this click: the chosen option takes the focus, for the arrows.
         let opening = response.clicked() && !open;
-        Popup::menu(&response).id(popup_id).width(width).gap(4.0).frame(frame).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        // As wide as the longest option, measured only while the list shows.
+        let list_width = if open || opening {
+            let widest = self
+                .options
+                .iter()
+                .map(|option| ui.painter().layout_no_wrap((*option).to_owned(), kit.font(0.0), kit.text).size().x.ceil())
+                .fold(0.0, f32::max);
+            let room = ui.ctx().content_rect().width() - 16.0;
+            (widest + ROW_PADDING + LIST_MARGIN).max(width).min(room.max(width))
+        } else {
+            width
+        };
+        let list = Popup::menu(&response).id(popup_id).width(list_width).gap(4.0).frame(frame);
+        list.close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
                 for (index, option) in self.options.iter().enumerate() {
@@ -152,7 +172,8 @@ impl<'a> Select<'a> {
                         ui.painter().crisp_fill(row, radius, kit.input);
                     }
                     let color = if is_chosen { kit.text } else { kit.text_secondary };
-                    ui.painter().text(pos2(row.left() + 10.0, row.center().y), Align2::LEFT_CENTER, *option, kit.font(0.0), color);
+                    let galley = one_line(ui, option, kit.font(0.0), color, row.width() - ROW_PADDING);
+                    ui.painter().galley(pos2(row.left() + 10.0, row.center().y - galley.size().y / 2.0), galley, color);
                     if is_chosen {
                         glyph::tick(ui.painter(), Rect::from_center_size(pos2(row.right() - 16.0, row.center().y), Vec2::splat(12.0)), kit.accent);
                     }
@@ -180,4 +201,16 @@ impl<'a> Select<'a> {
         }
         response.on_hover_cursor(CursorIcon::PointingHand)
     }
+}
+
+/// A row's text inset: 10 points before it, 26 after it for the tick (or the field's chevron).
+const ROW_PADDING: f32 = 36.0;
+/// The list's inner margin and border, both sides.
+const LIST_MARGIN: f32 = 10.0;
+
+/// `text` on one line of at most `max_width`, ending in "…" when it is longer.
+fn one_line(ui: &Ui, text: &str, font: FontId, color: Color32, max_width: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::single_section(text.to_owned(), TextFormat::simple(font, color));
+    job.wrap = TextWrapping { max_width: max_width.max(0.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    ui.painter().layout_job(job)
 }
