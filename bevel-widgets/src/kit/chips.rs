@@ -442,9 +442,11 @@ mod tests {
         assert_eq!(*h.state(), 1);
         h.get_by_label("Open !482").focus();
         h.run();
-        h.key_press(Key::Enter);
-        h.run();
-        assert_eq!(*h.state(), 2);
+        for (key, clicks) in [(Key::Enter, 2), (Key::Space, 3)] {
+            h.key_press(key);
+            h.run();
+            assert_eq!(*h.state(), clicks, "{key:?}");
+        }
     }
 
     #[test]
