@@ -4,23 +4,27 @@ use egui::{Color32, CornerRadius, CursorIcon, Galley, Key, Rangef, Rect, Respons
 use std::sync::Arc;
 
 use super::paint::Crisp as _;
-use super::{Kit, focus_ring};
+use super::{Kit, Status, focus_ring};
 
 /// Tabs over the views of a page ("Overview · Changes 12 · Pipelines"), or of a narrow panel as a
 /// grid of pills ([`Tabs::pills`]). `selected` is the index of the view shown; a click (or
 /// Enter/Space on a focused tab) sets it and marks the response changed, and the left and right
 /// arrows move it while a tab has focus.
 ///
-/// [`Tabs::counts`] puts a small count after a tab's name. Screen readers hear a tab list named
-/// by [`Tabs::name`], each tab selected or not.
+/// [`Tabs::counts`] puts a small count after a tab's name, [`Tabs::dots`] a dot that says one
+/// needs a look, and [`Tabs::show_each`] hands each tab's response to the app for a tooltip.
+/// Screen readers hear a tab list named by [`Tabs::name`], each tab selected or not, described
+/// by what its dot means.
 ///
 /// ```ignore
 /// ui.add(Tabs::new(&mut view, &["Overview", "Changes", "Pipelines"]).counts(&[None, Some(12), None]));
+/// ui.add(Tabs::new(&mut view, &["Discussion", "Pipelines"]).dots(&[None, Some((Status::Danger, "Failed"))]));
 /// ```
 pub struct Tabs<'a> {
     selected: &'a mut usize,
     labels: &'a [&'a str],
     counts: &'a [Option<u64>],
+    dots: &'a [Option<(Status, &'a str)>],
     name: &'a str,
     columns: Option<usize>,
     id_salt: Option<egui::IdSalt>,
@@ -28,12 +32,20 @@ pub struct Tabs<'a> {
 
 impl<'a> Tabs<'a> {
     pub fn new(selected: &'a mut usize, labels: &'a [&'a str]) -> Self {
-        Self { selected, labels, counts: &[], name: "Tabs", columns: None, id_salt: None }
+        Self { selected, labels, counts: &[], dots: &[], name: "Tabs", columns: None, id_salt: None }
     }
 
     /// A count after each tab's name, by index; `None` (or past the end) shows none.
     pub fn counts(mut self, counts: &'a [Option<u64>]) -> Self {
         self.counts = counts;
+        self
+    }
+
+    /// A dot at the end of a tab, by index, in the tone of its status: something there needs a
+    /// look (a failed pipeline, an unanswered question). The text says what the dot means, for
+    /// those who do not see it: screen readers hear it as the tab's description.
+    pub fn dots(mut self, dots: &'a [Option<(Status, &'a str)>]) -> Self {
+        self.dots = dots;
         self
     }
 
@@ -60,16 +72,27 @@ impl<'a> Tabs<'a> {
 struct Laid {
     name: Arc<Galley>,
     count: Option<Arc<Galley>>,
+    dot: Option<Color32>,
 }
+
+/// A tab's dot: its diameter, and the room before it.
+const DOT: f32 = 7.0;
+const DOT_GAP: f32 = 6.0;
 
 impl Laid {
     fn width(&self) -> f32 {
-        self.name.size().x + self.count.as_ref().map_or(0.0, |c| c.size().x + 12.0 + 6.0)
+        self.name.size().x + self.count.as_ref().map_or(0.0, |c| c.size().x + 12.0 + 6.0) + self.dot.map_or(0.0, |_| DOT + DOT_GAP)
     }
 }
 
-impl Widget for Tabs<'_> {
-    fn ui(self, ui: &mut Ui) -> Response {
+impl Tabs<'_> {
+    /// Draws them and hands each tab's response to `each` with its index, and takes it back: the
+    /// place for a tooltip per tab. The response returned is the group's, as `ui.add`'s.
+    pub fn show_each(self, ui: &mut Ui, mut each: impl FnMut(usize, Response) -> Response) -> Response {
+        self.draw(ui, &mut each)
+    }
+
+    fn draw(self, ui: &mut Ui, each: &mut dyn FnMut(usize, Response) -> Response) -> Response {
         let kit = Kit::for_ui(ui);
         let count = self.labels.len();
         let laid: Vec<Laid> = self
@@ -84,6 +107,7 @@ impl Widget for Tabs<'_> {
                     .copied()
                     .flatten()
                     .map(|n| ui.painter().layout_no_wrap(super::Counter::new(n).text(), kit.strong_font(-3.0), Color32::PLACEHOLDER)),
+                dot: self.dots.get(i).copied().flatten().map(|(status, _)| kit.tone(status).fg),
             })
             .collect();
 
@@ -153,7 +177,12 @@ impl Widget for Tabs<'_> {
                 let is_selected = index == current;
                 let label = self.labels[index];
                 response.widget_info(|| WidgetInfo::selected(Role::Tab, ui.is_enabled(), is_selected, label));
-                ui.ctx().accesskit_node_builder(response.id, |node| node.set_selected(is_selected));
+                ui.ctx().accesskit_node_builder(response.id, |node| {
+                    node.set_selected(is_selected);
+                    if let Some((_, meaning)) = self.dots.get(index).copied().flatten() {
+                        node.set_description(meaning);
+                    }
+                });
                 if response.clicked() {
                     chosen = index;
                 }
@@ -208,10 +237,14 @@ impl Widget for Tabs<'_> {
                         let pill = Rect::from_min_size(pos2(x, tab.center().y - 8.0), vec2(c.size().x + 12.0, 16.0));
                         ui.painter().crisp_fill(pill, CornerRadius::same(8), kit.raised);
                         ui.painter().galley(pill.center() - c.size() / 2.0, c, kit.text_secondary);
+                        x = pill.right() + DOT_GAP;
+                    }
+                    if let Some(dot) = l.dot {
+                        ui.painter().circle_filled(pos2(x + DOT / 2.0, tab.center().y), DOT / 2.0, dot);
                     }
                     focus_ring(ui, &kit, &response, kit.radii.medium);
                 }
-                group = group.union(response.on_hover_cursor(CursorIcon::PointingHand));
+                group = group.union(each(index, response.on_hover_cursor(CursorIcon::PointingHand)));
             }
         }
         if chosen != current && chosen < count {
@@ -219,5 +252,78 @@ impl Widget for Tabs<'_> {
             group.mark_changed();
         }
         group
+    }
+}
+
+impl Widget for Tabs<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        self.draw(ui, &mut |_, response| response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{
+        Harness,
+        kittest::{NodeT as _, Queryable as _},
+    };
+
+    const VIEWS: &[&str] = &["Discussion", "Changes", "Pipelines"];
+
+    fn harness<S>(state: S, ui: impl FnMut(&mut Ui, &mut S) + 'static) -> Harness<'static, S> {
+        let mut h = Harness::builder().with_size(vec2(520.0, 200.0)).build_ui_state(ui, state);
+        h.run();
+        h
+    }
+
+    #[test]
+    fn a_dot_widens_its_tab_and_says_what_it_means() {
+        let h = harness(0usize, |ui, view| {
+            ui.add(Tabs::new(view, VIEWS).id_salt("plain"));
+        });
+        let plain = h.get_by_label("Pipelines").rect().width();
+        let h = harness(0usize, |ui, view| {
+            let dots = [None, None, Some((Status::Danger, "The last one failed"))];
+            ui.add(Tabs::new(view, VIEWS).counts(&[Some(3)]).dots(&dots));
+        });
+        assert_eq!(h.get_by_label("Pipelines").rect().width(), plain + DOT + DOT_GAP);
+        assert_eq!(h.get_by_label("Pipelines").accesskit_node().description().as_deref(), Some("The last one failed"));
+        assert_eq!(h.get_by_label("Changes").accesskit_node().description(), None);
+    }
+
+    #[test]
+    fn a_dot_is_painted_in_the_tone_of_its_status_in_both_forms() {
+        for pills in [false, true] {
+            let ctx = egui::Context::default();
+            let danger = Kit::get(&ctx).tones.danger.fg;
+            let mut output = egui::FullOutput::default();
+            for _ in 0..2 {
+                output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    let mut view = 0;
+                    let tabs = Tabs::new(&mut view, VIEWS).dots(&[Some((Status::Danger, "Two are open"))]);
+                    ui.add(if pills { tabs.pills(3) } else { tabs });
+                });
+                output.textures_delta.clear();
+            }
+            let dots = output.shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Circle(c) if c.fill == danger)).count();
+            assert_eq!(dots, 1, "pills: {pills}");
+        }
+    }
+
+    #[test]
+    fn each_tab_goes_through_the_app_and_the_view_still_changes() {
+        let mut h = harness((0usize, Vec::new(), 0usize), |ui, (view, seen, changes)| {
+            seen.clear();
+            let group = Tabs::new(view, VIEWS).show_each(ui, |index, response| {
+                seen.push(index);
+                response.on_hover_text("What it holds")
+            });
+            *changes += usize::from(group.changed());
+        });
+        assert_eq!(h.state().1, vec![0, 1, 2]);
+        h.get_by_label("Changes").click();
+        h.run();
+        assert_eq!((h.state().0, h.state().2), (1, 1));
     }
 }
