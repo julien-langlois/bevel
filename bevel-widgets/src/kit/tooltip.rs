@@ -342,13 +342,19 @@ impl<'a> Tooltip<'a> {
         ui.spacing_mut().item_spacing = vec2(8.0, 7.0);
         let mut key = self.key;
         let empty = self.parts.is_empty();
+        let control = ui.spacing().interact_size.y;
         for (index, part) in self.parts.into_iter().enumerate() {
+            // A row of words is as tall as what it holds, where egui makes it as tall as a control;
+            // the app's own content keeps the controls' height.
+            ui.spacing_mut().interact_size.y = if matches!(part, Part::Content(_)) { control } else { 0.0 };
             let lead = index == 0;
             // The keycap ends a first line of words; under a table or a bar it takes its own.
             let beside = matches!(part, Part::Title(_) | Part::Text(_) | Part::Item(..) | Part::Person(..));
             match key.take_if(|_| lead && beside) {
                 Some(key) => {
-                    let cap = Keycap::layout(ui, &kit, &key).1.x + 12.0;
+                    let size = Keycap::layout(ui, &kit, &key).1;
+                    let cap = size.x + 12.0;
+                    ui.spacing_mut().interact_size.y = size.y;
                     ui.horizontal(|ui| {
                         ui.scope(|ui| {
                             ui.set_max_width((ui.available_width() - cap).max(0.0));
@@ -463,6 +469,11 @@ fn words(ui: &mut Ui, text: &str, font: FontId, color: Color32) {
     ui.add(Label::new(RichText::new(text).font(font).color(color)).wrap());
 }
 
+/// The height of one line in a font.
+fn line_height(ui: &Ui, font: &FontId) -> f32 {
+    ui.painter().layout_no_wrap(" ".to_owned(), font.clone(), Color32::PLACEHOLDER).size().y
+}
+
 impl Part<'_> {
     fn ui(self, ui: &mut Ui, kit: &Kit, lead: bool) {
         // Alone or first, a text is what there is to read; under a title it explains it.
@@ -478,13 +489,21 @@ impl Part<'_> {
             Part::Item(id, title) => {
                 ui.horizontal_top(|ui| {
                     // On the input's ground: the tooltip is itself raised.
-                    ui.add(Badge::new(&id, Tone::new(kit.input, kit.text)).mono());
+                    let badge = ui.add(Badge::new(&id, Tone::new(kit.input, kit.text)).mono()).rect.height();
                     if !title.is_empty() {
-                        words(ui, &title, kit.strong_font(-0.5), kit.text);
+                        // The title's first line is level with the badge, whatever it wraps to.
+                        let font = kit.strong_font(-0.5);
+                        let line = line_height(ui, &font);
+                        ui.vertical(|ui| {
+                            ui.add_space(((badge - line) / 2.0).max(0.0));
+                            words(ui, &title, font, kit.text);
+                        });
                     }
                 });
             }
             Part::Person(name, detail) => {
+                let lines = line_height(ui, &kit.strong_font(-0.5)) + 1.0 + line_height(ui, &kit.font(-2.0));
+                ui.spacing_mut().interact_size.y = if detail.is_empty() { 26.0 } else { lines.max(26.0) };
                 ui.horizontal(|ui| {
                     ui.add(Avatar::new(&name).diameter(26.0));
                     ui.vertical(|ui| {
@@ -498,7 +517,7 @@ impl Part<'_> {
             }
             Part::Dot(color, text) => {
                 ui.horizontal_top(|ui| {
-                    let line = ui.painter().layout_no_wrap(" ".to_owned(), kit.font(-1.0), quiet).size().y;
+                    let line = line_height(ui, &kit.font(-1.0));
                     let (rect, _) = ui.allocate_exact_size(vec2(7.0, line), Sense::hover());
                     ui.painter().circle_filled(rect.center(), 3.5, color);
                     words(ui, &text, kit.font(-1.0), quiet);
@@ -711,6 +730,28 @@ mod tests {
         assert_eq!(node.accesskit_node().description().as_deref(), Some("Read everything again"));
         assert_eq!(node.accesskit_node().data().keyboard_shortcut(), Some("F5"));
         assert!(h.query_by_label("Settings").is_some(), "a button without a name takes its tooltip's");
+    }
+
+    #[test]
+    fn its_rows_are_as_tall_as_their_words_however_tall_the_apps_controls_are() {
+        let heights = |control: f32| {
+            let mut h = harness(Vec::new(), move |ui, heights: &mut Vec<f32>| {
+                ui.spacing_mut().interact_size.y = control;
+                let tone = Kit::for_ui(ui).tones.success;
+                let tooltips = [
+                    Tooltip::from("Read everything again").key("F5"),
+                    Tooltip::new().item("!482", "Expose shipments").text("Open"),
+                    Tooltip::new().person("Ada Lovelace", "@ada").text("Author"),
+                    Tooltip::new().person("Ada Lovelace", "").text("Author"),
+                    Tooltip::new().badge("APPROVED", tone).text("By two people"),
+                    Tooltip::new().dot(Color32::RED, "Its last pipeline failed").text("Twice"),
+                ];
+                *heights = tooltips.into_iter().map(|t| ui.scope(|ui| t.ui(ui)).response.rect.height()).collect();
+            });
+            h.run();
+            h.state().clone()
+        };
+        assert_eq!(heights(18.0), heights(40.0));
     }
 
     #[test]
