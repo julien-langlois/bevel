@@ -222,4 +222,25 @@ mod tests {
         assert_eq!(plain.height(), short.height());
         assert!(narrow.width() <= 140.0 && narrow.height() > short.height());
     }
+
+    #[test]
+    fn a_multiline_box_breaks_a_word_longer_than_its_width() {
+        let ctx = egui::Context::default();
+        let mut output = egui::FullOutput::default();
+        let mut boxed = Rect::NOTHING;
+        for _ in 0..2 {
+            output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.allocate_ui(vec2(140.0, 0.0), |ui| {
+                    boxed = ui.add(CommandBox::new("a23fed53ec9dbf3e4aad09365ea823affc726e4da23fed53ec9dbf3e").multiline()).rect;
+                });
+            });
+            output.textures_delta.clear();
+        }
+        let text = output.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) => Some(Rect::from_min_size(t.pos, t.galley.size())),
+            _ => None,
+        });
+        let text = text.unwrap();
+        assert!(boxed.contains_rect(text), "{text:?} out of {boxed:?}");
+    }
 }
