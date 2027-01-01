@@ -4,7 +4,8 @@
 //! choice and legend chips, and the controls of a form: text fields of one or several lines, check
 //! boxes, radio groups, drop-down lists, number fields, and the frame that labels each one. Then
 //! what organizes and overlays a window: tabs, list rows, sections that fold, links, removable
-//! chips, sunken wells and commands to copy, menus and popovers, dialogs and toasts.
+//! chips, sunken wells and commands to copy, split buttons, menus and popovers, tooltips, dialogs
+//! and toasts.
 //!
 //! Every control reads its colors, radii and sizes from a [`Kit`]: the app installs one once
 //! ([`Kit::install`], or `bevel_theme::Theme::apply`, which derives it from the theme's tokens)

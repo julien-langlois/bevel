@@ -5,9 +5,9 @@
 use bevel_theme::{Mode, Theme};
 use bevel_widgets::kit::{
     Avatar, Badge, Button, ButtonSize, Callout, Card, Checkbox, ChoiceChip, Collapsible, CommandBox, Counter, Dialog, Divider, EmptyState, Field,
-    FilterChip, FormField, KeyValues, Kit, LegendChip, LegendItem, Link, ListRow, Menu, MenuItem, MenuSeparator, MetricRow, NumberField, ProgressBar,
-    RadioGroup, RemovableChip, SectionHeader, Segmented, Select, Shortcut, Spinner, StackedBar, Stat, Status, StatusDot, Switch, Tabs, TextArea,
-    Toast, Trend, Variant, Well, glyph,
+    Figure, FilterChip, FormField, KeyValues, Kit, LegendChip, LegendItem, Link, ListRow, Menu, MenuHeading, MenuItem, MenuSeparator, MetricRow,
+    NumberField, ProgressBar, RadioGroup, RemovableChip, SectionHeader, Segmented, Select, Shortcut, Spinner, SplitButton, StackedBar, Stat, Status,
+    StatusDot, Switch, Tabs, TextArea, Toast, Tooltip, TooltipExt as _, Trend, Variant, Well, glyph,
 };
 use egui::{Margin, RichText, Ui, vec2};
 
@@ -25,12 +25,14 @@ pub enum Section {
     Forms,
     Navigation,
     Overlays,
+    Tooltips,
     Dialog,
+    Settings,
     Dashboard,
 }
 
 impl Section {
-    pub const ALL: [Section; 13] = [
+    pub const ALL: [Section; 15] = [
         Section::Buttons,
         Section::Choices,
         Section::Badges,
@@ -42,7 +44,9 @@ impl Section {
         Section::Forms,
         Section::Navigation,
         Section::Overlays,
+        Section::Tooltips,
         Section::Dialog,
+        Section::Settings,
         Section::Dashboard,
     ];
 
@@ -59,8 +63,10 @@ impl Section {
             Section::Fields => ("fields", "Text fields"),
             Section::Forms => ("forms", "Forms: check boxes, radio groups, selects, text areas, number fields"),
             Section::Navigation => ("navigation", "Tabs, list rows, sections that fold, links, removable chips"),
-            Section::Overlays => ("overlays", "Wells, commands to copy, menus and toasts"),
+            Section::Overlays => ("overlays", "Wells, commands to copy, split buttons, menus and toasts"),
+            Section::Tooltips => ("tooltips", "Tooltips"),
             Section::Dialog => ("dialog", "A dialog"),
+            Section::Settings => ("settings", "A dialog whose body reaches its edges"),
             Section::Dashboard => ("dashboard", "Put together: a dashboard"),
         }
     }
@@ -101,6 +107,12 @@ pub struct KitSheet {
     row: usize,
     filters: Vec<&'static str>,
     menu_opened: bool,
+    /// For a still image: what only shows on hover shows at once.
+    still: bool,
+    grouping: usize,
+    drafts: bool,
+    series: [bool; 2],
+    sort: usize,
 }
 
 impl KitSheet {
@@ -138,6 +150,11 @@ impl KitSheet {
             row: 1,
             filters: vec!["label: backend", "waiting on me", "author: Marina"],
             menu_opened: false,
+            still: false,
+            grouping: 1,
+            drafts: true,
+            series: [true, false],
+            sort: 0,
         }
     }
 
@@ -165,6 +182,7 @@ impl KitSheet {
     /// One section on the content surface, `width` points wide.
     pub fn section_panel(&mut self, ui: &mut Ui, section: Section, width: f32) {
         self.apply(ui.ctx());
+        self.still = true;
         let theme = Theme::get(ui.ctx());
         let frame = theme.content_frame().inner_margin(Margin::same(20)).show(ui, |ui| {
             ui.set_width(width);
@@ -188,7 +206,9 @@ impl KitSheet {
             Section::Forms => self.forms(ui),
             Section::Navigation => self.navigation(ui, &kit),
             Section::Overlays => self.overlays(ui, &kit),
+            Section::Tooltips => tooltips(ui, &kit, self.still),
             Section::Dialog => dialog(ui, &mut self.duration),
+            Section::Settings => settings(ui, &kit, &mut self.row, &mut self.notify),
             Section::Dashboard => self.dashboard(ui, &kit),
         }
     }
@@ -204,6 +224,10 @@ impl KitSheet {
             ui.add_space(16.0);
             ui.add(Segmented::new(&mut self.view, &["List", "Board", "Timeline"]).id_salt("view"));
         });
+        Segmented::new(&mut self.grouping, &["By week", "By month", "By release"])
+            .fill_width()
+            .id_salt("grouping")
+            .show_each(ui, |i, segment| segment.tooltip(["Seven days, from Monday", "Calendar months", "From one tag to the next"][i]));
         ui.horizontal(|ui| {
             ui.add(FilterChip::new(&mut self.small, "Small").tone(kit.tones.success));
             ui.add(FilterChip::new(&mut self.conflicts, "Has conflicts").tone(kit.tones.danger));
@@ -305,6 +329,7 @@ impl KitSheet {
         ui.add(
             Tabs::new(&mut self.tab, &["Overview", "Changes", "Pipelines", "Discussion"])
                 .counts(&[None, Some(12), None, Some(3)])
+                .dots(&[None, None, Some((Status::Danger, "The last one failed")), Some((Status::Warning, "Two threads are open"))])
                 .name("Merge request"),
         );
         ui.add_space(4.0);
@@ -315,10 +340,14 @@ impl KitSheet {
                 [("All", "46"), ("Waiting on me", "4"), ("Waiting on others", "12"), ("To promote", "6")].into_iter().enumerate()
             {
                 let row = ListRow::new(name).trailing(count).selected(self.row == i).leading(move |p, r, c| glyph::dot(p, r, 6.0, c));
+                let row = if i == 1 { row.trailing_tone(kit.tones.warning) } else { row };
                 if ui.add(row).clicked() {
                     self.row = i;
                 }
             }
+            ui.add(ListRow::new("Hide drafts").switch(&mut self.drafts).trailing("3"));
+            ui.add(ListRow::new("Merged").checkbox_in(&mut self.series[0], kit.tones.success).trailing("14"));
+            ui.add(ListRow::new("Closed").checkbox_in(&mut self.series[1], kit.tones.danger).trailing("2"));
             ui.add(ListRow::new("!200 feat(api): GraphQL endpoint for shipments").detail("Marina Graphetti · 21 min ago").keycap("Enter"));
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
@@ -355,7 +384,9 @@ impl KitSheet {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 ui.add(Link::new("Show in the table"));
                 ui.add(Link::new("Open in GitLab").icon(glyph::external));
+                ui.add(Link::new("14 behind").tone(kit.tones.danger));
             });
+            ui.add(Link::new("v2.4.0 · Shipments over GraphQL, and the partners' history with their documents").medium().truncate());
         });
     }
 
@@ -368,15 +399,21 @@ impl KitSheet {
                 egui::Popup::open_id(ui.ctx(), id);
                 self.menu_opened = true;
             }
-            Menu::new(&button).id(id).width(230.0).show(|ui| {
+            Menu::new(&button).id(id).width(250.0).title("!482").subtitle("feat(api): GraphQL endpoint for shipments").show(|ui| {
                 ui.add(MenuItem::new("For 1 hour").keycap("1"));
-                ui.add(MenuItem::new("Until tomorrow 09:00").keycap("2"));
-                ui.add(MenuItem::new("Until Monday").keycap("3"));
+                ui.add(MenuItem::new("Until Monday").keycap("2"));
+                ui.add(MenuSeparator);
+                ui.add(MenuHeading::new("Sort by"));
+                for (i, name) in ["Age", "Title"].into_iter().enumerate() {
+                    if ui.add(MenuItem::new(name).radio(self.sort == i)).clicked() {
+                        self.sort = i;
+                    }
+                }
                 ui.add(MenuSeparator);
                 ui.add(MenuItem::new("Pick a date…").icon(glyph::clock));
                 ui.add(MenuItem::new("Stop tracking").icon(glyph::close).danger());
             });
-            ui.add_space(250.0);
+            ui.add_space(340.0);
 
             let ui = &mut cols[1];
             ui.spacing_mut().item_spacing.y = 12.0;
@@ -390,9 +427,15 @@ impl KitSheet {
                 ui.label(RichText::new("16h 45m / 24h · 80 %").font(kit.font(-1.5)).color(kit.text_muted));
             });
             ui.add(CommandBox::new("git cherry-pick -x a23fed53ec9dbf3e4aad09365ea823affc726e4d"));
+            ui.add(CommandBox::new("git fetch origin\ngit switch feat/shipments-over-graphql\ngit rebase origin/main").multiline());
+            ui.horizontal(|ui| {
+                SplitButton::new("Copy the report").icon(glyph::copy).menu_name("Choose a format").show(ui);
+                SplitButton::new("Merge").variant(Variant::Primary).show(ui);
+            });
             Toast::new("Pipeline passed on !200")
                 .status(Status::Success)
-                .detail("feat(api): GraphQL endpoint")
+                .detail("feat(api): GraphQL endpoint for the shipments of a partner")
+                .truncate_detail()
                 .action("Open")
                 .width(ui.available_width())
                 .show(ui);
@@ -481,6 +524,7 @@ fn badges(ui: &mut Ui, kit: &Kit) {
         ui.add(Badge::new("Running", t.info).dot().pill());
         ui.add(Badge::new("on main", t.success).icon(glyph::check));
         ui.add(Badge::new("not on production", t.neutral).dot());
+        ui.add(Badge::new("!482", t.info).mono().clickable(true).name("Open !482"));
     });
     ui.horizontal(|ui| {
         ui.add(Counter::new(4));
@@ -579,4 +623,90 @@ fn dialog(ui: &mut Ui, duration: &mut String) {
             ui.add(Button::new("Cancel"));
         },
     );
+}
+
+/// Three controls and their tooltips: under the pointer in a window, all three at once in a still
+/// image.
+fn tooltips(ui: &mut Ui, kit: &Kit, still: bool) {
+    let t = &kit.tones;
+    ui.memory_mut(|m| m.set_everything_is_visible(still));
+    // Each column as wide as its tooltip, so that the three stand side by side.
+    let column = |ui: &mut Ui, width: f32, add: &dyn Fn(&mut Ui)| {
+        ui.allocate_ui_with_layout(vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(width);
+            add(ui);
+        });
+    };
+    ui.horizontal_top(|ui| {
+        column(ui, 205.0, &|ui| {
+            ui.add(Button::new("Refresh")).tooltip(Tooltip::from("Read everything again").key("F5"));
+            ui.add_space(70.0);
+            ui.add_enabled(false, Button::new("Merge")).tooltip("Two threads are open");
+        });
+        column(ui, 260.0, &|ui| {
+            ui.add(Button::new("Week of 14 December")).tooltip(
+                Tooltip::new()
+                    .title("Week of 14 December")
+                    .subtitle("Merge requests opened that week")
+                    .figure(Figure::new("Merged", "11").square(t.success.fg).note("55 %"))
+                    .figure(Figure::new("In review", "7").square(t.warning.fg).note("35 %"))
+                    .figure(Figure::new("Closed", "2").square(t.neutral.fg).note("10 %"))
+                    .figure(Figure::new("Total", "20").strong())
+                    .bar([(11.0, t.success.fg), (7.0, t.warning.fg), (2.0, t.neutral.fg)])
+                    .hint("Click to list them"),
+            );
+        });
+        column(ui, 330.0, &|ui| {
+            ui.add(Button::new("!482")).tooltip(
+                Tooltip::new()
+                    .item("!482", "feat(api): expose shipments")
+                    .person("Ada Lovelace", "@ada")
+                    .badge("APPROVED", t.success)
+                    .badge("2 behind", t.warning)
+                    .mono("feat/shipments-over-graphql")
+                    .dot(t.danger.fg, "Its last pipeline failed"),
+            );
+        });
+    });
+    ui.add_space(110.0);
+    ui.memory_mut(|m| m.set_everything_is_visible(false));
+}
+
+/// A dialog with its tabs down its left edge and more than a hint in its footer.
+fn settings(ui: &mut Ui, kit: &Kit, tab: &mut usize, notify: &mut bool) {
+    ui.add_space(380.0);
+    let dialog = Dialog::new("kit-sheet-settings", "Settings").subtitle("gitlab.example.com").width(560.0);
+    dialog.body_margin(Margin::ZERO).heading_rule().show_sections(ui.ctx(), |dialog| {
+        dialog.body(|ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+                egui::Frame::new().fill(kit.surface).inner_margin(Margin::same(8)).show(ui, |ui| {
+                    ui.set_width(150.0);
+                    ui.set_height(170.0);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        for (i, name) in ["Appearance", "Notifications", "Sync", "About"].into_iter().enumerate() {
+                            if ui.add(ListRow::new(name).selected(*tab == i)).clicked() {
+                                *tab = i;
+                            }
+                        }
+                    });
+                });
+                egui::Frame::new().inner_margin(Margin::same(18)).show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 8.0;
+                        ui.add(Switch::new(notify, "Desktop notifications"));
+                        ui.add(Checkbox::new(&mut true, "Reviews asked of me").detail("As soon as the next refresh sees one"));
+                    });
+                });
+            });
+        });
+        dialog.footer_row(|row| {
+            row.aside(|ui| ui.add(Link::new("Open the file").small().icon(glyph::external)));
+            row.buttons(|ui| {
+                ui.add(Button::primary("Done"));
+                ui.add(Button::new("Reset"));
+            });
+        });
+    });
 }
