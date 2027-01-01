@@ -635,14 +635,15 @@ fn one_line(ui: &Ui, text: &str, font: FontId, width: f32) -> Arc<Galley> {
 /// Shares side by side across the tooltip, a hair of its ground between them.
 fn bar(ui: &mut Ui, kit: &Kit, shares: &[(f32, Color32)]) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
-    let total: f32 = shares.iter().map(|(share, _)| share).sum();
+    // In f64, as the stacked bar: finite f32 shares near f32::MAX still sum without overflowing.
+    let total: f64 = shares.iter().map(|&(share, _)| f64::from(share)).sum();
     let gap = 2.0;
     let room = (rect.width() - gap * shares.len().saturating_sub(1) as f32).max(0.0);
     let end = kit.radii.small.min(3);
     let mut x = rect.left();
     for (index, (share, color)) in shares.iter().enumerate() {
         let last = index + 1 == shares.len();
-        let right = if last { rect.right() } else { x + room * share / total };
+        let right = if last { rect.right() } else { x + room * (f64::from(*share) / total) as f32 };
         let (left_end, right_end) = (if index == 0 { end } else { 0 }, if last { end } else { 0 });
         let radius = CornerRadius { nw: left_end, sw: left_end, ne: right_end, se: right_end };
         ui.painter().crisp_fill(Rect::from_min_max(pos2(x, rect.top()), pos2(right, rect.bottom())), radius, *color);
@@ -770,6 +771,30 @@ mod tests {
         assert_eq!(tables, vec![2, 1], "the bar between them starts another");
         assert_eq!(tooltip.parts.iter().filter(|p| matches!(p, Part::Bar(shares) if shares.len() == 1)).count(), 1);
         assert_eq!(tooltip.plain_text(), "Week of 14 December, Draft: 1, Merged: 11 (of 20), Still open: 8, Click to list them");
+    }
+
+    #[test]
+    fn a_bar_keeps_its_proportions_however_large_its_shares_are() {
+        let ctx = egui::Context::default();
+        let widths = |a: f32, b: f32| {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let kit = Kit::for_ui(ui);
+                ui.set_width(202.0);
+                bar(ui, &kit, &[(a, Color32::RED), (b, Color32::BLUE)]);
+            });
+            output.textures_delta.clear();
+            let width = |color| {
+                let painted = output.shapes.iter().find_map(|s| match &s.shape {
+                    egui::Shape::Rect(r) if r.fill == color => Some(r.rect.width()),
+                    _ => None,
+                });
+                painted.unwrap()
+            };
+            (width(Color32::RED), width(Color32::BLUE))
+        };
+        assert_eq!(widths(1.0, 1.0), (100.0, 100.0));
+        assert_eq!(widths(f32::MAX, f32::MAX), (100.0, 100.0));
+        assert_eq!(widths(f32::MAX, f32::MAX / 3.0), widths(3.0, 1.0));
     }
 
     #[test]
