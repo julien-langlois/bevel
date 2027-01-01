@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dot_is_painted_in_its_statuss_tone_in_both_forms() {
+    fn a_dot_is_painted_in_the_tone_of_its_status_in_both_forms() {
         for pills in [false, true] {
             let ctx = egui::Context::default();
             let danger = Kit::get(&ctx).tones.danger.fg;
