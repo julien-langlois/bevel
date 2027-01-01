@@ -310,3 +310,30 @@ fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, tint: Color32) {
 fn semicircle(center: egui::Pos2, radius: f32) -> Vec<egui::Pos2> {
     (0..=16).map(|k| center + Vec2::angled(-std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 16.0) * radius).collect()
 }
+
+// ANCHOR: schemes
+/// The theme an app saved as `slug`: a well-known scheme, else bevel's own dark theme.
+pub fn theme_for(slug: &str) -> Theme {
+    bevel_schemes::by_slug(slug).map(Theme::from_scheme).unwrap_or_else(Theme::dark)
+}
+
+/// The names to offer, dark schemes first.
+pub fn scheme_names() -> Vec<&'static str> {
+    bevel_schemes::ALL.iter().map(|s| s.name).collect()
+}
+// ANCHOR_END: schemes
+
+// ANCHOR: own_colours
+/// A status badge, a chart bar and a server's label chip, in colours the app brings.
+pub fn own_colours(ui: &mut egui::Ui, theme: &Theme) {
+    let conflict = egui::Color32::from_rgb(0xff, 0x6b, 0x6b);
+    // A badge in the status's hue, readable on this theme.
+    ui.add(bevel_widgets::kit::Badge::new("Conflict", theme.tone(conflict)));
+    // A bar in the same hue, seen at 3:1.
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(120.0, 8.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 2, theme.mark(conflict));
+    // A label in the colour its server gave it, and text that reads on it.
+    let label = egui::Color32::from_rgb(0xf0, 0xd0, 0x40);
+    ui.label(egui::RichText::new(" backend ").background_color(label).color(theme.text_on(label)));
+}
+// ANCHOR_END: own_colours

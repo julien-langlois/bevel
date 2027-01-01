@@ -2,6 +2,58 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.9] - 2026-12-17
+
+### 🐛 Bug Fixes
+
+- **theme**: No two status tones of a colour scheme share a colour
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.8...v0.1.9
+
+## [0.1.8] - 2026-12-17
+
+### 🚀 Features
+
+- **theme**: Any colour of the app's own reads at WCAG AA on any theme, and the schemes keep their true hues
+
+### 🐛 Bug Fixes
+
+- **theme**: An adjusted colour reads on every ground even when they straddle mid-grey
+
+### ⚙️ Miscellaneous
+
+- **deps**: Bump the actions group across 1 directory with 2 updates
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.7...v0.1.8
+
+## [0.1.7] - 2026-12-16
+
+### 🚀 Features
+
+- **theme**: Well-known colour schemes as themes that read at WCAG AA, in the new bevel-schemes crate
+
+### 🐛 Bug Fixes
+
+- **schemes**: Authors' links in the docs stop before the punctuation that follows them
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.6...v0.1.7
+
+## [0.1.6] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- **theme**: Every text, accent and badge of both themes reads at WCAG AA, on the selection too
+
+### 🧪 Tests
+
+- **theme**: The contrast test covers the selected rail item's surface
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.5...v0.1.6
+
 ## [0.1.5] - 2026-12-11
 
 ### 🚀 Features

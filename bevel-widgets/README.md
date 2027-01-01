@@ -10,8 +10,8 @@ interaction; `layout` provides toolbar fitting, split geometry and resize handle
 badges, bars, figure tiles, callouts, cards, keycaps) and form controls (text fields of one or
 several lines, check boxes, radio groups, drop-down lists, number fields, and the frame that
 labels each one with its help or error), then tabs, list rows, sections that fold, links,
-removable chips, wells, commands to copy, menus, popovers, dialogs and toasts, drawn from one `Kit` of
-design roles, crisp on the device pixel grid at fractional scales (see the guide's kit page).
+removable chips, wells, commands to copy, split buttons, menus, popovers, tooltips, dialogs and
+toasts, drawn from one `Kit` of design roles, crisp on the device pixel grid at fractional scales (see the guide's kit page).
 The controls were extracted from the craft-libs apps (DesignCraft, VectorCraft, PhotoCraft and
 others; see [UPSTREAM.md](https://github.com/julien-langlois/bevel/blob/main/UPSTREAM.md)), whose
 [audit](https://github.com/storytold/craft-libs/blob/bd97cb760c36c4398def923817702a7e7f3096af/docs/ui-components-audit.md#adoption-and-acceptance) records their scope and acceptance

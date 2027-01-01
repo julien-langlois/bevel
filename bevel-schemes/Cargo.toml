@@ -1,0 +1,20 @@
+[package]
+name = "bevel-schemes"
+description = "Well-known colour schemes (Tokyo Night, Catppuccin, Nord, Dracula, Gruvbox, Rosé Pine, One Dark, Solarized) as their published base16 palettes: data only, no dependency."
+version.workspace = true
+include = ["src/**", "data/**", "Cargo.toml", "README.md", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
+edition.workspace = true
+# The palettes (data/, src/data.rs) come from tinted-theming/schemes and their projects, all MIT.
+license = "(MIT OR Apache-2.0) AND MIT"
+readme = "README.md"
+keywords = ["theme", "color-scheme", "base16", "palette", "dark-mode"]
+categories = ["gui", "no-std"]
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

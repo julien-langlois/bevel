@@ -95,6 +95,11 @@ pub fn chevron(painter: &Painter, rect: Rect, open: bool, color: Color32) {
     painter.add(Shape::line(points, s));
 }
 
+/// A chevron pointing up: what a chevron down opened is open.
+pub fn chevron_up(painter: &Painter, rect: Rect, color: Color32) {
+    painter.add(Shape::line(vec![at(rect, 0.25, 0.63), at(rect, 0.5, 0.38), at(rect, 0.75, 0.63)], stroke(rect, color)));
+}
+
 /// A filled dot in the middle of `rect`, `diameter` wide.
 pub fn dot(painter: &Painter, rect: Rect, diameter: f32, color: Color32) {
     painter.circle_filled(pos2(rect.center().x, rect.center().y), diameter / 2.0, color);

@@ -7,6 +7,7 @@
 - [Getting started](getting-started.md)
 - [How bevel is put together](architecture.md)
 - [Theme](theme.md)
+- [Colour schemes](schemes.md)
 - [Window chrome](window.md)
 - [Controls: buttons, tabs, splits](controls.md)
 - [The kit: everyday controls](kit.md)

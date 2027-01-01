@@ -66,7 +66,7 @@ jobs:
           version=${TAG#v}
           skip=(--exclude bevel-fonts-build-consumer)
           todo=0
-          for crate in bevel-fonts-build bevel-i18n bevel-widgets bevel-window bevel-theme; do
+          for crate in bevel-fonts-build bevel-i18n bevel-schemes bevel-widgets bevel-window bevel-theme; do
             if curl -sSf -o /dev/null -A "bevel-release (https://github.com/julien-langlois/bevel)" \
                 "https://crates.io/api/v1/crates/$crate/$version"; then
               echo "$crate $version is already on crates.io"

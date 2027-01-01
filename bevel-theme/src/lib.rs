@@ -9,7 +9,10 @@
 //! for (status tones, the rail and chrome surfaces).
 //!
 //! Nothing here is specific to one app: an app picks [`Theme::dark`] or
-//! [`Theme::light`] and overrides the tokens it wants (an accent, a radius).
+//! [`Theme::light`] and overrides the tokens it wants (an accent, a radius). With the
+//! `schemes` feature, `Theme::from_scheme` makes one from a well-known colour scheme
+//! (Nord, Dracula, Catppuccin…), adjusted to read at WCAG AA; [`contrast`] measures and
+//! fixes an app's own colours the same way.
 //!
 //! The [bevel guide](https://julien-langlois.github.io/bevel/theme.html) explains how the pieces fit,
 //! with complete examples and screenshots.
@@ -17,8 +20,12 @@
 use egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle, Vec2};
 
 mod chip;
+pub mod contrast;
 #[cfg(feature = "fonts")]
 pub mod fonts;
+mod roles;
+#[cfg(feature = "schemes")]
+mod scheme;
 
 pub use chip::Chip;
 
@@ -167,10 +174,10 @@ impl Theme {
                 border_soft: rgb(0x2e2e2e),
                 text: rgb(0xececec),
                 text_secondary: rgb(0xb8b8b8),
-                text_muted: rgb(0x929292),
-                accent: rgb(0x3ba2ff),
+                text_muted: rgb(0xa8a8a8),
+                accent: rgb(0x5cb0ff),
                 accent_fill: rgb(0x0b6fc6),
-                selection: tint(0x3ba2ff, 38),
+                selection: tint(0x5cb0ff, 28),
                 rail_active: rgb(0x2f3a47),
             },
             tones: Tones {
@@ -205,9 +212,9 @@ impl Theme {
                 text: rgb(0x1c1c1c),
                 text_secondary: rgb(0x474747),
                 text_muted: rgb(0x666666),
-                accent: rgb(0x0b6fc6),
-                accent_fill: rgb(0x0b6fc6),
-                selection: tint(0x0b6fc6, 23),
+                accent: rgb(0x0a65b5),
+                accent_fill: rgb(0x0a65b5),
+                selection: tint(0x0a65b5, 23),
                 rail_active: rgb(0xe1ebf6),
             },
             tones: Tones {
@@ -355,31 +362,84 @@ mod tests {
         }
     }
 
-    /// WCAG relative luminance of an opaque color.
-    fn luminance(c: Color32) -> f32 {
-        let lin = |v: u8| {
-            let v = f32::from(v) / 255.0;
-            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
-        };
-        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
-    }
+    use crate::contrast::{over as blend, ratio as contrast};
 
-    fn contrast(a: Color32, b: Color32) -> f32 {
-        let (la, lb) = (luminance(a), luminance(b));
-        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    /// The pairs of `theme` below WCAG AA (4.5:1): every text color and the accent on
+    /// every surface, and on the selection over the surfaces lists and tables lie on; every
+    /// tone as a badge on those surfaces; white on the accent fill.
+    fn below_aa(name: &str, theme: &Theme) -> Vec<String> {
+        let mut failures = Vec::new();
+        let p = theme.palette;
+        let t = theme.tones;
+        let mut check = |what: String, fg: Color32, bg: Color32| {
+            let ratio = contrast(fg, bg);
+            if ratio < 4.5 {
+                failures.push(format!("{name} {what}: {ratio:.2}"));
+            }
+        };
+        let surfaces = [
+            ("chrome", p.chrome),
+            ("rail", p.rail),
+            ("panel", p.panel),
+            ("content", p.content),
+            ("raised", p.raised),
+            ("input", p.input),
+            ("rail_active", p.rail_active),
+        ];
+        let texts = [("text", p.text), ("text_secondary", p.text_secondary), ("text_muted", p.text_muted), ("accent", p.accent)];
+        let lists = [("content", p.content), ("panel", p.panel), ("raised", p.raised)];
+        for (s, bg) in surfaces {
+            for (n, fg) in texts {
+                check(format!("{n} on {s}"), fg, bg);
+            }
+        }
+        for (s, bg) in lists {
+            for (n, fg) in texts {
+                check(format!("{n} on the selection over {s}"), fg, blend(p.selection, bg));
+            }
+        }
+        let tones = [
+            ("green", t.green),
+            ("purple", t.purple),
+            ("red", t.red),
+            ("amber", t.amber),
+            ("teal", t.teal),
+            ("gray", t.gray),
+            ("blue", t.blue),
+            ("orange", t.orange),
+        ];
+        for (s, bg) in lists {
+            for (n, tone) in tones {
+                check(format!("{n} badge on {s}"), tone.fg, blend(tone.bg, bg));
+            }
+        }
+        check("white on accent_fill".into(), Color32::WHITE, p.accent_fill);
+        failures
     }
 
     #[test]
-    fn text_meets_contrast_on_every_surface() {
-        for theme in [Theme::dark(), Theme::light()] {
-            let p = theme.palette;
-            for surface in [p.panel, p.content, p.chrome, p.rail] {
-                for (name, text) in [("text", p.text), ("secondary", p.text_secondary), ("muted", p.text_muted)] {
-                    let ratio = contrast(text, surface);
-                    assert!(ratio >= 4.5, "{:?} {name} on {surface:?}: {ratio:.2}", theme.mode);
-                }
-            }
-            assert!(contrast(Color32::WHITE, p.accent_fill) >= 4.5, "{:?} button text", theme.mode);
+    fn text_and_tones_read_at_aa_in_both_themes() {
+        let mut failures = below_aa("Dark", &Theme::dark());
+        failures.extend(below_aa("Light", &Theme::light()));
+        assert!(failures.is_empty(), "below WCAG AA (4.5:1):\n{}", failures.join("\n"));
+    }
+
+    #[cfg(feature = "schemes")]
+    #[test]
+    fn every_scheme_s_theme_reads_at_aa() {
+        let failures: Vec<String> = bevel_schemes::ALL.iter().flat_map(|s| below_aa(s.name, &Theme::from_scheme(s))).collect();
+        assert!(failures.is_empty(), "below WCAG AA (4.5:1):\n{}", failures.join("\n"));
+    }
+
+    #[cfg(feature = "schemes")]
+    #[test]
+    fn a_scheme_s_theme_keeps_its_ground_and_its_variant() {
+        for scheme in bevel_schemes::ALL {
+            let theme = Theme::from_scheme(scheme);
+            let bg = scheme.background();
+            assert_eq!(theme.palette.content, Color32::from_rgb(bg.r, bg.g, bg.b), "{}", scheme.name);
+            let mode = if scheme.variant == bevel_schemes::Variant::Dark { Mode::Dark } else { Mode::Light };
+            assert_eq!(theme.mode, mode, "{}", scheme.name);
         }
     }
 

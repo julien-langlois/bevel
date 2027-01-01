@@ -20,10 +20,13 @@ default = ["widgets"]
 widgets = ["dep:bevel-widgets"]
 # Inter and JetBrains Mono (SIL OFL 1.1), embedded: about 1.5 MB.
 fonts = []
+# `Theme::from_scheme`: themes from bevel-schemes' palettes (Nord, Dracula, Catppuccin…).
+schemes = ["dep:bevel-schemes"]
 
 [dependencies]
 egui = { workspace = true }
 bevel-widgets = { workspace = true, optional = true }
+bevel-schemes = { workspace = true, optional = true }
 
 [lints]
 workspace = true

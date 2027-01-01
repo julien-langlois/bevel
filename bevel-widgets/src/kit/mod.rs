@@ -4,7 +4,8 @@
 //! choice and legend chips, and the controls of a form: text fields of one or several lines, check
 //! boxes, radio groups, drop-down lists, number fields, and the frame that labels each one. Then
 //! what organizes and overlays a window: tabs, list rows, sections that fold, links, removable
-//! chips, sunken wells and commands to copy, menus and popovers, dialogs and toasts.
+//! chips, sunken wells and commands to copy, split buttons, menus and popovers, tooltips, dialogs
+//! and toasts.
 //!
 //! Every control reads its colors, radii and sizes from a [`Kit`]: the app installs one once
 //! ([`Kit::install`], or `bevel_theme::Theme::apply`, which derives it from the theme's tokens)
@@ -46,11 +47,13 @@ mod radio;
 mod removable_chip;
 mod segmented;
 mod select;
+mod split_button;
 mod stat;
 mod status;
 mod structure;
 mod switch;
 mod text_area;
+mod tooltip;
 mod well;
 
 pub use bars::{ProgressBar, StackedBar};
@@ -60,23 +63,25 @@ pub use checkbox::Checkbox;
 pub use chips::{Badge, ChoiceChip, Counter, FilterChip, LegendChip};
 pub use collapsible::{Collapsible, CollapsibleResponse};
 pub use combobox::Combobox;
-pub use dialog::{Dialog, DialogResponse, Toast, ToastResponse};
+pub use dialog::{Dialog, DialogFooter, DialogResponse, DialogSections, Toast, ToastResponse};
 pub use field::Field;
 pub use form_field::FormField;
 pub use link::Link;
 pub use list_row::ListRow;
-pub use menu::{Menu, MenuItem, MenuSeparator, Popover};
+pub use menu::{Menu, MenuHeading, MenuItem, MenuSeparator, Popover};
 pub use number_field::NumberField;
 pub use page_tabs::Tabs;
 pub use radio::RadioGroup;
 pub use removable_chip::{RemovableChip, RemovableChipResponse};
 pub use segmented::Segmented;
 pub use select::Select;
+pub use split_button::{SplitButton, SplitButtonResponse};
 pub use stat::{MetricRow, Stat, Trend};
 pub use status::{Avatar, LegendItem, Spinner, StatusDot};
 pub use structure::{Card, Divider, KeyValueRows, KeyValues, Keycap, SectionHeader, Shortcut};
 pub use switch::Switch;
 pub use text_area::TextArea;
+pub use tooltip::{Figure, Tooltip, TooltipExt};
 pub use well::{CommandBox, Well};
 
 /// A status color as a pair: a tinted background and a foreground readable on it (and on the
@@ -307,6 +312,12 @@ pub(crate) fn focus_ring_at(ui: &egui::Ui, kit: &Kit, focused: bool, rect: egui:
 #[cfg(test)]
 mod form_tests;
 #[cfg(test)]
+mod menu_tests;
+#[cfg(test)]
 mod overlay_tests;
 #[cfg(test)]
+mod popover_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod toast_tests;
