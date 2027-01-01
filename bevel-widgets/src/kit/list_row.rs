@@ -15,9 +15,13 @@ type PaintIcon<'a> = AssertUnwindSafe<Box<dyn FnOnce(&Painter, Rect, Color32) + 
 
 /// What a row turns on and off, drawn before its text.
 enum Control<'a> {
-    Checkbox(&'a mut bool, Option<Tone>),
-    Switch(&'a mut bool),
+    Checkbox(Flag<'a>, Option<Tone>),
+    Switch(Flag<'a>),
 }
+
+/// The app's flag, asserted unwind-safe (a `bool` is never half-written): the row keeps the auto
+/// traits it had without a control.
+type Flag<'a> = AssertUnwindSafe<&'a mut bool>;
 
 /// A row of a list that can be picked: a view in a side bar, a result of a search, a file of a
 /// tree. A sign at the left ([`ListRow::leading`]), the text and an optional muted line under it
@@ -113,21 +117,21 @@ impl<'a> ListRow<'a> {
     /// A check box before the sign and the text: a click anywhere on the row (or Enter/Space)
     /// flips `checked`. Unchecked, its text is quieter. Screen readers hear a check box.
     pub fn checkbox(mut self, checked: &'a mut bool) -> Self {
-        self.control = Some(Control::Checkbox(checked, None));
+        self.control = Some(Control::Checkbox(AssertUnwindSafe(checked), None));
         self
     }
 
     /// [`ListRow::checkbox`] with its box in a tone instead of the accent: the color of what it
     /// shows or hides (a series of a chart, a calendar).
     pub fn checkbox_in(mut self, checked: &'a mut bool, tone: impl Into<Tone>) -> Self {
-        self.control = Some(Control::Checkbox(checked, Some(tone.into())));
+        self.control = Some(Control::Checkbox(AssertUnwindSafe(checked), Some(tone.into())));
         self
     }
 
     /// A switch before the sign and the text: a click anywhere on the row (or Enter/Space) flips
     /// `on`. Screen readers hear a switch.
     pub fn switch(mut self, on: &'a mut bool) -> Self {
-        self.control = Some(Control::Switch(on));
+        self.control = Some(Control::Switch(AssertUnwindSafe(on)));
         self
     }
 
@@ -150,12 +154,12 @@ impl Widget for ListRow<'_> {
         if let Some(Control::Checkbox(on, _) | Control::Switch(on)) = &mut control
             && response.clicked()
         {
-            **on = !**on;
+            ***on = !***on;
             response.mark_changed();
         }
         let (control_role, on) = match &control {
-            Some(Control::Checkbox(on, _)) => (Some(Role::CheckBox), **on),
-            Some(Control::Switch(on)) => (Some(Role::Switch), **on),
+            Some(Control::Checkbox(on, _)) => (Some(Role::CheckBox), ***on),
+            Some(Control::Switch(on)) => (Some(Role::Switch), ***on),
             None => (None, selected),
         };
         let role = self.role.or(control_role).unwrap_or(Role::ListBoxOption);
@@ -188,15 +192,15 @@ impl Widget for ListRow<'_> {
             None => {}
             Some(Control::Checkbox(on, tone)) => {
                 let square = Rect::from_center_size(pos2(left + BOX / 2.0, rect.center().y), Vec2::splat(BOX));
-                paint_box(ui, &kit, square, if *on { Mark::On } else { Mark::Off }, response.hovered(), tone);
-                if !*on {
+                paint_box(ui, &kit, square, if **on { Mark::On } else { Mark::Off }, response.hovered(), tone);
+                if !**on {
                     color = kit.text_secondary;
                 }
                 left = square.right() + 10.0;
             }
             Some(Control::Switch(on)) => {
                 let track = Rect::from_min_size(pos2(left, rect.center().y - TRACK.y / 2.0), TRACK);
-                paint_track(ui, &kit, track, ui.ctx().animate_bool_responsive(response.id, *on));
+                paint_track(ui, &kit, track, ui.ctx().animate_bool_responsive(response.id, **on));
                 left = track.right() + 10.0;
             }
         }
@@ -324,5 +328,12 @@ mod tests {
         };
         assert_eq!(color_of("2"), Some(kit.tones.warning.fg));
         assert_eq!(color_of("46"), Some(kit.text_muted));
+    }
+
+    /// The kit's controls are `UnwindSafe` since 0.1: losing it breaks the apps that count on it.
+    #[test]
+    fn a_row_keeps_its_auto_traits_with_a_control_in_it() {
+        fn kept<T: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+        kept::<ListRow<'static>>();
     }
 }
