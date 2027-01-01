@@ -396,6 +396,9 @@ impl<'a> Toast<'a> {
                                 let room = (ui.available_width() - link).max(0.0);
                                 let fits = self.detail.is_none_or(|detail| width(detail, -1.0) <= room);
                                 if fits || self.truncate_detail {
+                                    // As tall as its text, not as a control: with or without an
+                                    // action or a detail, the line sits as close under the title.
+                                    ui.spacing_mut().interact_size.y = 0.0;
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = gap;
                                         ui.scope(|ui| {
