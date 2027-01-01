@@ -44,3 +44,21 @@ fn a_truncated_detail_keeps_the_action_on_its_line_and_every_toast_one_height() 
     assert_eq!(height, drawn("feat(api): GraphQL", true).0);
     assert!(height < drawn(LONG, false).0);
 }
+
+#[test]
+fn a_toast_is_as_tall_with_an_action_beside_its_detail_as_without() {
+    let ctx = egui::Context::default();
+    let height = |toast: fn() -> Toast<'static>| {
+        let mut height = 0.0;
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.spacing_mut().interact_size.y = 40.0;
+                height = toast().show(ui).response.rect.height();
+            });
+            output.textures_delta.clear();
+        }
+        height
+    };
+    let alone = height(|| Toast::new("Pipeline passed").detail("GraphQL endpoint"));
+    assert_eq!(height(|| Toast::new("Pipeline passed").detail("GraphQL endpoint").action("Open")), alone);
+}
