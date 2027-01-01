@@ -2,6 +2,53 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.10] - 2027-01-01
+
+### 🚀 Features
+
+- **widgets**: Tooltips that say a word, or lay out figures, an item or a person
+- **widgets**: A list row can carry a check box, a switch or a count in a tone, and say what it is
+- **widgets**: A toast keeps its action beside its detail, or on a line of its own
+- **widgets**: A command box can show several commands on their own lines
+- **widgets**: Context menus, and menus with a title, groups and ticked items
+- **widgets**: A link takes a tone, a medium weight and an ellipsis when the room is short
+- **widgets**: A split button, for an action with other ways to run it
+- **widgets**: A tab can carry a dot that says something there needs a look
+- **widgets**: A badge can be clicked: an item's number that opens it, a role that can be changed
+- **widgets**: A popover opens on the side it is told, with the margin it is given
+- **widgets**: A dialog's body can reach its edges, and its footer hold more than a hint
+- **widgets**: A segmented control can fill the width and explain each option
+
+### 🐛 Bug Fixes
+
+- **widgets**: A select's long option ends in "…" in the field and shows whole in its list
+- **widgets**: A toast's action sits as close under the title as a detail alone does
+- **widgets**: A tooltip's bar keeps its proportions however large its shares are
+- **widgets**: A tooltip is as tall as its words, not as the app's controls
+- **widgets**: A list row stays unwind-safe with a check box or a switch in it
+- **widgets**: Satisfy clippy 1.101 in the font metrics
+
+### 📚 Documentation
+
+- The example sheet's settings keep what is ticked, and the guide a comma
+- The guide shows the kit's tooltips, split buttons, context menus and settings dialogs
+- **widgets**: A split button's menu name is for screen readers, the tooltip is the app's
+
+### 🧪 Tests
+
+- **widgets**: A select's list stays in the window when its field does not
+- **widgets**: A multi-line command box breaks a word longer than its width
+- **widgets**: The focus stays where the arrows put it while a menu is open
+- **widgets**: A clearer name for the test of the tabs' dots
+- **widgets**: A clickable badge is pressed with Space as well as Enter
+
+### ⚙️ Miscellaneous
+
+- **deps**: Bump the actions group across 1 directory with 2 updates
+
+
+**Full Changelog**: https://github.com/julien-langlois/bevel/compare/v0.1.9...v0.1.10
+
 ## [0.1.9] - 2026-12-17
 
 ### 🐛 Bug Fixes
