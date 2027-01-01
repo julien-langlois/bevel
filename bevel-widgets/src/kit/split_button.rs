@@ -53,7 +53,8 @@ impl<'a> SplitButton<'a> {
         Self { text, menu_name: "More options", variant: Variant::Secondary, size: ButtonSize::Medium, icon: None, open: None }
     }
 
-    /// The chevron's accessible name (and the app's tooltip): "More options" otherwise.
+    /// The chevron's accessible name, "More options" otherwise. It is not drawn: an app that wants
+    /// it in a tooltip puts one on [`SplitButtonResponse::menu`].
     pub fn menu_name(mut self, name: &'a str) -> Self {
         self.menu_name = name;
         self
